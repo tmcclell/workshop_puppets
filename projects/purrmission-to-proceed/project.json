@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "id": "purrmission-to-proceed",
+  "title": "Purrmission to Proceed",
+  "goal": "Introduce agentic development through a safe, evidence-driven workshop without requiring viewer accounts or local setup.",
+  "audiences": [
+    "developers",
+    "leaders",
+    "developer-adjacent"
+  ],
+  "repository": {
+    "owner": "tmcclell",
+    "name": "workshop_puppets"
+  },
+  "planned_beat_count": 28,
+  "planned_duration_seconds": 3600,
+  "active_beat_ids": [
+    "PTP-01"
+  ],
+  "beat_files": [
+    "projects/purrmission-to-proceed/beats/PTP-01.json"
+  ],
+  "delivery_profiles": [
+    "character-led",
+    "human-led"
+  ],
+  "provenance": {
+    "brief_owner": "Project owner recorded in issue #2",
+    "license_policy": "Repository code is MIT; imported or generated media requires a separate provenance and rights record before acceptance.",
+    "media_policy": "Only cleared assets may become candidates; source, model, and output rights require independent review."
+  },
+  "owner_acceptance": {
+    "status": "pending",
+    "approver": null,
+    "decision_id": null
+  }
+}

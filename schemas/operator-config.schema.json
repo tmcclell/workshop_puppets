@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tmcclell/workshop_puppets/schemas/operator-config.schema.json",
+  "title": "Private operator configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "state_namespace",
+    "state_root",
+    "revocations_path",
+    "trust_store_path",
+    "audit_root",
+    "openssh_path"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "state_namespace": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,127}$"
+    },
+    "state_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revocations_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trust_store_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audit_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "openssh_path": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

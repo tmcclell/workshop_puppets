@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tmcclell/workshop_puppets/schemas/gh600-evidence.schema.json",
+  "title": "GH-600 objective evidence map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "guide",
+    "domains",
+    "objectives"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "guide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "url",
+        "revision_date",
+        "reviewed_at",
+        "evidence_status"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "revision_date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_status": {
+          "const": "mapping-complete-evidence-not-started"
+        }
+      }
+    },
+    "domains": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "status",
+          "owner_decision_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^D[1-6]$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "not-started",
+              "evidence-present",
+              "in-review",
+              "accepted"
+            ]
+          },
+          "owner_decision_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "objectives": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "domain_id",
+          "title",
+          "guide_indicators",
+          "planned_artifact",
+          "demonstration",
+          "expected_result",
+          "negative_case",
+          "reproduction",
+          "observed_result",
+          "limitations",
+          "status",
+          "owner_decision_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^D[1-6]\\.[1-9]$"
+          },
+          "domain_id": {
+            "type": "string",
+            "pattern": "^D[1-6]$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "guide_indicators": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "planned_artifact": {
+            "type": "string",
+            "minLength": 1
+          },
+          "demonstration": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expected_result": {
+            "type": "string",
+            "minLength": 1
+          },
+          "negative_case": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reproduction": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observed_result": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "enum": [
+              "not-started",
+              "evidence-present",
+              "in-review",
+              "accepted"
+            ]
+          },
+          "owner_decision_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

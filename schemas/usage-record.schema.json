@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tmcclell/workshop_puppets/schemas/usage-record.schema.json",
+  "title": "Measured stage usage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "run_id",
+    "project_id",
+    "beat_id",
+    "stage",
+    "category",
+    "outcome",
+    "attempt",
+    "measured_at",
+    "elapsed_seconds",
+    "cash_cost",
+    "cash_currency",
+    "estimated",
+    "usage",
+    "evidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "record_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "beat_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stage": {
+      "enum": [
+        "validate",
+        "prepare",
+        "trace",
+        "package",
+        "verify",
+        "report",
+        "research",
+        "narration",
+        "render",
+        "edit",
+        "review"
+      ]
+    },
+    "category": {
+      "enum": [
+        "one-time-setup",
+        "pilot-only",
+        "recurring-production",
+        "reuse"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "failed",
+        "retried",
+        "reworked",
+        "reused"
+      ]
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "measured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "elapsed_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cash_cost": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "cash_currency": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z]{3}$"
+    },
+    "estimated": {
+      "type": "boolean"
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ai_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "gpu_seconds": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "narration_units": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "storage_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "evidence": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cash_cost": {
+            "type": "number"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cash_currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cash_currency"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cash_cost": {
+            "const": null
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cash_currency": {
+            "const": null
+          }
+        }
+      }
+    }
+  ]
+}

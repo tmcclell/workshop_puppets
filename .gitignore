@@ -52,6 +52,12 @@ coverage.xml
 .pytest_cache/
 cover/
 
+# Workshop pipeline local state and disposable outputs
+.workshop-runs/
+generated/
+local/
+.tools/
+
 # Translations
 *.mo
 *.pot

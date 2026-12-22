@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0",
+  "handoff_id": "ptp-01-fixture-evaluation-v1",
+  "project_id": "purrmission-to-proceed",
+  "beat_id": "PTP-01",
+  "from_role": "workshop-planner",
+  "to_role": "workshop-evaluator",
+  "objective": "Verify that PTP-01's offline fixture holds at a controlled trace failure and resumes without repeating completed validation or preparation.",
+  "repository_scope": [
+    "src/workshop_puppets",
+    "projects/purrmission-to-proceed",
+    "fixtures/ptp-01",
+    "schemas",
+    "tests"
+  ],
+  "inputs": [
+    {
+      "path": "projects/purrmission-to-proceed/project.json",
+      "sha256": "a401633a1815944171caec3e9d9d509a122c060d630f07ef6dfbe3f56029d688"
+    },
+    {
+      "path": "projects/purrmission-to-proceed/beats/PTP-01.json",
+      "sha256": "441c123ae6000092873fa7d77944aa33d6ccb0c9df5f8bff3265ec40341a842d"
+    },
+    {
+      "path": "projects/purrmission-to-proceed/topic-map-ptp-01.json",
+      "sha256": "9618871b32ec54c6fe829d0d3b37c81264021994cc56a6c2292f53b722f0534d"
+    },
+    {
+      "path": "fixtures/ptp-01/release-trace.json",
+      "sha256": "d5fc48d1bb27425a6271203f358bdfb53141c084de0e54a90501e9ddaa03fb83"
+    }
+  ],
+  "allowed_tools": [
+    "read",
+    "search",
+    "execute-offline-tests"
+  ],
+  "prohibitions": [
+    "Do not edit reviewed implementation or fixture inputs.",
+    "Do not grant, sign, or infer owner approval.",
+    "Do not generate, upload, publish, or deploy media.",
+    "Do not access private production storage, credentials, or a demo organization."
+  ],
+  "outputs": [
+    "A failed trace manifest with one completed validate and prepare event.",
+    "A completed resumed manifest with exactly two trace attempts.",
+    "A captioned fixture-evidence package explicitly marked as not a production clip.",
+    "A list of discrepancies and unresolved owner gates."
+  ],
+  "validation": [
+    "Repository and topic-map validation succeed.",
+    "The same inputs and approval receipt validate on resume.",
+    "Completed stage outputs are not regenerated.",
+    "No production clip or owner acceptance is claimed."
+  ],
+  "stop_conditions": [
+    "Any reviewed input hash changes.",
+    "The approval is absent, stale, revoked, tampered, or replayed outside the same run.",
+    "The trace chain is incomplete or does not identify the missing link.",
+    "A requested action exceeds read-only validation or approved reversible local state."
+  ],
+  "owner_gate": "Owner review is required before production media, asset acceptance, upload, publication, Pages deployment, spending changes, or domain acceptance.",
+  "unresolved_risks": [
+    "The production rig, voice rights, Kokoro tool version, and clip quality are not yet verified.",
+    "The GitHub demo environment and live organization policy enforcement are not verified.",
+    "The owner has not accepted the project brief, PTP-01, or any GH-600 domain."
+  ]
+}

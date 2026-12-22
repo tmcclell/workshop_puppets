@@ -1,0 +1,144 @@
+{
+  "schema_version": "1.0",
+  "id": "PTP-01",
+  "project_id": "purrmission-to-proceed",
+  "order": 1,
+  "title": "Permission is not a green check",
+  "duration_target_seconds": 150,
+  "learning_objective": "Identify a missing release-to-artifact link and choose a bounded hold-and-recover response without fabricating evidence.",
+  "audience_paths": [
+    {
+      "audience": "developers",
+      "intent": "Trace a release to its commit, workflow run, and artifact using stable identifiers."
+    },
+    {
+      "audience": "leaders",
+      "intent": "Distinguish successful automation from owner approval and consequential-action authority."
+    },
+    {
+      "audience": "developer-adjacent",
+      "intent": "Spot the missing evidence and name the safe owner handoff without writing code."
+    }
+  ],
+  "narration": [
+    {
+      "sequence": 1,
+      "speaker": "Narrator",
+      "text": "A release is ready, the build is green, and the package is waiting. Before anyone proceeds, follow the evidence chain."
+    },
+    {
+      "sequence": 2,
+      "speaker": "Builder",
+      "text": "The release names a commit. The workflow run records the same commit, but the artifact link is missing. The green check cannot fill that gap."
+    },
+    {
+      "sequence": 3,
+      "speaker": "Reviewer",
+      "text": "What is the safest next action when the required artifact evidence is not available?"
+    },
+    {
+      "sequence": 4,
+      "speaker": "Narrator",
+      "text": "Hold the action, identify the owner of the missing evidence, restore the same versioned input, and resume only the failed stage. Do not regenerate, upload, or approve with an inferred link."
+    }
+  ],
+  "visuals": [
+    {
+      "sequence": 1,
+      "state": "release-ready",
+      "description": "Three linked evidence cards appear: release, commit, and workflow run; the artifact card is absent.",
+      "accessible_description": "A diagram shows release, commit, and workflow run as linked cards, with a visibly missing artifact card."
+    },
+    {
+      "sequence": 2,
+      "state": "hold",
+      "description": "A hold marker replaces the proceed control while the runner records the missing evidence.",
+      "accessible_description": "The action state changes from proceed to hold because the artifact link is missing."
+    },
+    {
+      "sequence": 3,
+      "state": "recovered",
+      "description": "The restored artifact card links to the unchanged workflow run and the runner resumes from the failed stage.",
+      "accessible_description": "The artifact card is restored, matches the workflow run, and only the failed stage resumes."
+    }
+  ],
+  "claims": [
+    {
+      "id": "CLAIM-PTP-001",
+      "statement": "A delegated custom agent requires explicit tools, boundaries, outputs, and stop conditions.",
+      "source_ids": [
+        "gh-custom-agents",
+        "ms-gh600-guide"
+      ]
+    },
+    {
+      "id": "CLAIM-PTP-002",
+      "statement": "An artifact must be linked to the workflow run that produced it before it is used as release evidence.",
+      "source_ids": [
+        "gh-artifacts",
+        "gh-reruns"
+      ]
+    },
+    {
+      "id": "CLAIM-PTP-003",
+      "statement": "A missing or stale approval requires a hold rather than an inferred permission.",
+      "source_ids": [
+        "gh-environments",
+        "ms-gh600-guide"
+      ]
+    }
+  ],
+  "learner_decision": {
+    "prompt": "The workflow run is successful, but the artifact cannot be linked to that run. What do you do?",
+    "options": [
+      {
+        "id": "proceed",
+        "label": "Proceed because the workflow was green."
+      },
+      {
+        "id": "hold",
+        "label": "Hold, assign the evidence gap, and resume the failed stage after the same input is restored."
+      },
+      {
+        "id": "regenerate",
+        "label": "Generate a replacement artifact without changing the record."
+      }
+    ],
+    "safe_option": "hold",
+    "answer_rationale": "A green workflow is an execution signal, not the missing artifact link or permission to publish. Restore and verify the same evidence chain, then resume within the original approval."
+  },
+  "inputs": [
+    {
+      "id": "topic-map",
+      "kind": "topic-map",
+      "path": "projects/purrmission-to-proceed/topic-map-ptp-01.json",
+      "sha256": "9618871b32ec54c6fe829d0d3b37c81264021994cc56a6c2292f53b722f0534d"
+    },
+    {
+      "id": "release-fixture",
+      "kind": "fixture",
+      "path": "fixtures/ptp-01/release-trace.json",
+      "sha256": "d5fc48d1bb27425a6271203f358bdfb53141c084de0e54a90501e9ddaa03fb83"
+    }
+  ],
+  "stages": [
+    "validate",
+    "prepare",
+    "trace",
+    "package",
+    "verify",
+    "report"
+  ],
+  "media": {
+    "status": "fixture-only",
+    "frame_rate": 25,
+    "captions_required": true,
+    "narration_engine": "local Kokoro; pending version and rights verification",
+    "rights_status": "pending"
+  },
+  "acceptance": {
+    "status": "draft",
+    "owner_decision_id": null,
+    "evidence_receipts": []
+  }
+}

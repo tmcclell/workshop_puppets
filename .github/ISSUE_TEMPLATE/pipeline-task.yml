@@ -1,0 +1,62 @@
+name: Pipeline task
+description: Define an actionable, verifiable workshop pipeline change
+title: "[Pipeline] "
+labels:
+  - pipeline
+body:
+  - type: markdown
+    attributes:
+      value: Do not include credentials, private URLs, customer data, raw logs, signing keys, or uncleared media.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal and scope
+      description: Name the project, beat, repository paths, and excluded work.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Link prerequisite issues, decisions, assets, and versioned inputs.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Give observable behavior, evidence, owner gate, and rejection cases.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: List exact commands, fixtures, expected results, and evidence locations.
+    validations:
+      required: true
+  - type: dropdown
+    id: owner-gate
+    attributes:
+      label: Owner gate
+      options:
+        - No owner gate beyond normal review
+        - Asset or brief acceptance
+        - PTP-01 checkpoint
+        - Spending increase
+        - Upload
+        - Publication
+        - Pages deployment
+        - GH-600 domain acceptance
+        - Other explicit decision
+    validations:
+      required: true
+  - type: checkboxes
+    id: public-safety
+    attributes:
+      label: Public-safety declaration
+      options:
+        - label: The task uses only public-safe or synthetic data and records required provenance.
+          required: true
+        - label: The task does not treat CI or issue closure as owner acceptance.
+          required: true
