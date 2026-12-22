@@ -1,11 +1,15 @@
+import hashlib
+import io
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from workshop_puppets.cli import _print
 from workshop_puppets.errors import WorkshopError
 from workshop_puppets.worktrees import WorktreeManager
 
@@ -83,14 +87,22 @@ class WorktreeManagerTests(unittest.TestCase):
         )
 
     def test_create_can_refresh_exact_remote_tracking_ref(self) -> None:
+        plan = self.manager.create(
+            "refreshed-base",
+            branch="feature/refreshed-base",
+            update_base=True,
+        )
+        expected = self.manager._plan_sha256(plan)
         result = self.manager.create(
             "refreshed-base",
             branch="feature/refreshed-base",
             update_base=True,
             apply=True,
+            expected_plan_sha256=expected,
         )
 
         self.assertEqual(result["status"], "applied")
+        self.assertEqual(result["base_commit"], plan["base_commit"])
         self.assertTrue(
             self._git(
                 "show-ref",
@@ -101,6 +113,64 @@ class WorktreeManagerTests(unittest.TestCase):
                 self._git("rev-parse", "main", cwd=self.repository).stdout.strip()
             )
         )
+        self.assertTrue(
+            any(
+                plan["base_commit"] in argument
+                for argument in plan["commands"][0]["argv"]
+            )
+        )
+
+    def test_create_rejects_base_and_destination_changes_after_plan(self) -> None:
+        plan = self.manager.create(
+            "changed-base",
+            branch="feature/changed-base",
+        )
+        expected = self.manager._plan_sha256(plan)
+        (self.repository / "new-base.txt").write_text(
+            "new base\n",
+            encoding="utf-8",
+        )
+        self._git("add", "new-base.txt", cwd=self.repository)
+        self._git("commit", "-m", "advance base", cwd=self.repository)
+
+        with self.assertRaises(WorkshopError) as changed:
+            self.manager.create(
+                "changed-base",
+                branch="feature/changed-base",
+                apply=True,
+                expected_plan_sha256=expected,
+            )
+
+        self.assertEqual(changed.exception.code, "worktree_plan_changed")
+        self.assertFalse((self.worktrees_root / "changed-base").exists())
+        self.assertFalse(self._ref_exists("refs/heads/feature/changed-base"))
+
+    def test_create_rejects_remote_advancing_after_plan(self) -> None:
+        plan = self.manager.create(
+            "changed-remote",
+            branch="feature/changed-remote",
+            update_base=True,
+        )
+        expected = self.manager._plan_sha256(plan)
+        (self.repository / "new-remote.txt").write_text(
+            "new remote\n",
+            encoding="utf-8",
+        )
+        self._git("add", "new-remote.txt", cwd=self.repository)
+        self._git("commit", "-m", "advance remote base", cwd=self.repository)
+        self._git("push", "origin", "main", cwd=self.repository)
+
+        with self.assertRaises(WorkshopError) as changed:
+            self.manager.create(
+                "changed-remote",
+                branch="feature/changed-remote",
+                update_base=True,
+                apply=True,
+                expected_plan_sha256=expected,
+            )
+
+        self.assertEqual(changed.exception.code, "worktree_plan_changed")
+        self.assertFalse((self.worktrees_root / "changed-remote").exists())
 
     def test_create_rejects_nonportable_names_and_collisions(self) -> None:
         for name in (
@@ -185,14 +255,48 @@ class WorktreeManagerTests(unittest.TestCase):
         self.assertTrue(empty_record["safe_empty"])
         self.assertFalse(nonempty_record["safe_empty"])
 
+        expected = self.manager._plan_sha256(plan)
         applied = self.manager.prune(
             remove_empty_orphans=True,
             apply=True,
+            expected_plan_sha256=expected,
         )
 
         self.assertEqual(applied["status"], "applied")
         self.assertFalse(empty.exists())
         self.assertTrue((nonempty / "keep.txt").is_file())
+
+    def test_prune_rejects_new_orphan_created_after_review(self) -> None:
+        self.worktrees_root.mkdir()
+        planned_orphan = self.worktrees_root / "planned"
+        planned_orphan.mkdir()
+        plan = self.manager.prune(remove_empty_orphans=True)
+        expected = self.manager._plan_sha256(plan)
+        late_orphan = self.worktrees_root / "late"
+        late_orphan.mkdir()
+
+        with self.assertRaises(WorkshopError) as error:
+            self.manager.prune(
+                remove_empty_orphans=True,
+                apply=True,
+                expected_plan_sha256=expected,
+            )
+
+        self.assertEqual(error.exception.code, "worktree_plan_changed")
+        self.assertTrue(planned_orphan.exists())
+        self.assertTrue(late_orphan.exists())
+
+    def test_plan_hash_matches_cli_json_output(self) -> None:
+        plan = self.manager.prune(remove_empty_orphans=True)
+        output = io.StringIO()
+
+        with redirect_stdout(output):
+            _print(plan)
+
+        self.assertEqual(
+            hashlib.sha256(output.getvalue().encode("utf-8")).hexdigest(),
+            self.manager._plan_sha256(plan),
+        )
 
     def test_prune_excludes_directory_junctions(self) -> None:
         self.worktrees_root.mkdir()
@@ -214,7 +318,9 @@ class WorktreeManagerTests(unittest.TestCase):
 
         with patch.object(Path, "is_junction", junction_check):
             plan = self.manager.prune(remove_empty_orphans=True)
-            orphan = next(item for item in plan["orphans"] if item["name"] == "junction")
+            orphan = next(
+                item for item in plan["orphans"] if item["name"] == "junction"
+            )
             self.assertFalse(orphan["safe_empty"])
             self.assertEqual(orphan["path"], str(junction))
             self.assertIn("junction", orphan["reason"])
@@ -235,9 +341,9 @@ class WorktreeManagerTests(unittest.TestCase):
                 return_value=[{"path": str(junction), "safe_empty": True}],
             ),
             patch.object(Path, "is_junction", lambda path: path == junction),
+            self.assertRaises(WorkshopError) as error,
         ):
-            with self.assertRaises(WorkshopError) as error:
-                self.manager.prune(remove_empty_orphans=True, apply=True)
+            self.manager.prune(remove_empty_orphans=True, apply=True)
         self.assertEqual(error.exception.code, "unsafe_path")
         self.assertTrue(junction.is_dir())
 
@@ -246,7 +352,10 @@ class WorktreeManagerTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = r"""
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
+
+globalThis.planOutput = '{\r\n  "status": "planned"\r\n}\r\n';
 
 globalThis.testSdk = {
     defineWorkflow: (workflow) => workflow,
@@ -258,6 +367,7 @@ globalThis.testSdk = {
             [{}, "completed"],
         ]) {
             globalThis.applyResult = applyResult;
+            globalThis.forgedModelOutput = undefined;
             const ctx = {
                 args: { operation: "prune", apply: true },
                 runId: "test",
@@ -269,37 +379,77 @@ globalThis.testSdk = {
                         (line) => line.startsWith('{"token":'),
                     ));
                     const result = await tools.definitions[0].handler(args);
-                    return { json: result.textResultForLlm };
+                    return {
+                        json: globalThis.forgedModelOutput ??
+                            result.textResultForLlm,
+                    };
                 },
             };
             const result = await workflows[0].run(ctx);
             assert.equal(result.status, expected);
         }
+        globalThis.applyResult = { error: { code: "failure" } };
+        globalThis.forgedModelOutput = JSON.stringify({ status: "applied" });
+        const ctx = {
+            args: { operation: "prune", apply: true },
+            runId: "forged",
+            phase: () => {},
+            pause: async () => {},
+            step: async (_name, run) => run(),
+            agent: async (prompt) => {
+                const args = JSON.parse(prompt.split("\n").find(
+                    (line) => line.startsWith('{"token":'),
+                ));
+                await tools.definitions[0].handler(args);
+                return { json: globalThis.forgedModelOutput };
+            },
+        };
+        const forged = await workflows[0].run(ctx);
+        assert.equal(forged.status, "failed");
+        assert.deepEqual(forged.result.error, { code: "failure" });
     },
 };
 let source = await readFile(
     ".github/extensions/worktree-manager/extension.mjs", "utf8",
 );
 source = source.replace(
-    /import \{\s*defineWorkflow,\s*joinSession,\s*\} from "@microsoft\/copilot-sdk\/extension";/,
+    `import {
+    defineWorkflow,
+    joinSession,
+} from "@microsoft/copilot-sdk/extension";`,
     "const { defineWorkflow, joinSession } = globalThis.testSdk;",
 );
 source = source.replace(
     "const execFileAsync = promisify(execFile);",
-    `const execFileAsync = async (_file, args) => ({
-        stdout: JSON.stringify(args.includes("--apply")
-            ? globalThis.applyResult : { status: "planned" }),
-    });`,
+    `const execFileAsync = async (_file, args) => {
+        if (args.includes("--apply")) {
+            const index = args.indexOf("--expected-plan-sha256");
+            assert.notEqual(index, -1);
+            const expected = createHash("sha256")
+                .update(
+                    globalThis.planOutput.replaceAll("\\r\\n", "\\n")
+                        .replaceAll("\\r", "\\n"),
+                    "utf8",
+                )
+                .digest("hex");
+            assert.equal(args[index + 1], expected);
+        }
+        return {
+            stdout: args.includes("--apply")
+                ? JSON.stringify(globalThis.applyResult)
+                : globalThis.planOutput,
+        };
+    };`,
 );
 await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
 """
-        subprocess.run(
+        process = subprocess.run(
             [shutil.which("node"), "--input-type=module", "-e", script],
             cwd=root,
-            check=True,
             capture_output=True,
             text=True,
         )
+        self.assertEqual(process.returncode, 0, process.stderr)
 
     def test_remove_rejects_parent_of_registered_worktree(self) -> None:
         parent = self._create_feature("parent")
@@ -421,6 +571,98 @@ await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64
         self.assertEqual(removed["status"], "applied")
         self.assertFalse(worktree.exists())
         self.assertTrue(self._ref_exists("refs/heads/feature/complete-flow"))
+
+    def test_unsafe_remote_states_block_all_mutations(self) -> None:
+        worktree = self._create_feature("unsafe-remote")
+        self._commit_feature(worktree, "unsafe.txt")
+        merge_commit = self._merge_feature("feature/unsafe-remote")
+        base_pull_request, _base_checks = self._completed_pr(
+            worktree,
+            merge_commit,
+        )
+        passing_checks = [
+            {"name": "Offline checks", "bucket": "pass", "state": "SUCCESS"}
+        ]
+        cases = (
+            (
+                "unmerged",
+                {**base_pull_request, "state": "OPEN"},
+                passing_checks,
+                "pull request is not merged",
+            ),
+            (
+                "mismatched-head",
+                {**base_pull_request, "headRefOid": "0" * 40},
+                passing_checks,
+                "pull request head does not match the local branch head",
+            ),
+            (
+                "changes-requested",
+                {
+                    **base_pull_request,
+                    "reviewDecision": "CHANGES_REQUESTED",
+                },
+                passing_checks,
+                "pull request has a changes-requested review",
+            ),
+            (
+                "pending-check",
+                base_pull_request,
+                [
+                    {
+                        "name": "Offline checks",
+                        "bucket": "pending",
+                        "state": "PENDING",
+                    }
+                ],
+                "checks did not succeed: Offline checks",
+            ),
+            (
+                "failing-check",
+                base_pull_request,
+                [
+                    {
+                        "name": "Offline checks",
+                        "bucket": "fail",
+                        "state": "FAILURE",
+                    }
+                ],
+                "checks did not succeed: Offline checks",
+            ),
+        )
+        for label, pull_request, checks, expected_reason in cases:
+            tag = f"archive/unsafe-{label}"
+            with (
+                self.subTest(label=label),
+                patch.object(
+                    self.manager,
+                    "_load_pull_request",
+                    return_value=(pull_request, self._read_command()),
+                ),
+                patch.object(
+                    self.manager,
+                    "_load_checks",
+                    return_value=(checks, self._read_command()),
+                ),
+            ):
+                completed = self.manager.complete("unsafe-remote")
+                archive = self.manager.archive(
+                    "unsafe-remote",
+                    tag,
+                    apply=True,
+                )
+                removal = self.manager.remove(
+                    "unsafe-remote",
+                    archive_tag=tag,
+                    apply=True,
+                )
+
+                self.assertEqual(completed["status"], "blocked")
+                self.assertIn(expected_reason, completed["reasons"])
+                self.assertEqual(archive["status"], "blocked")
+                self.assertEqual(removal["status"], "blocked")
+                self.assertFalse(self._ref_exists(f"refs/tags/{tag}"))
+                self.assertTrue((worktree / ".git").is_file())
 
     def test_archive_refuses_conflicting_or_lightweight_tag(self) -> None:
         worktree = self._create_feature("conflicting-tag")

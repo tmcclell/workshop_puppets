@@ -14,8 +14,9 @@ The implementation has two layers:
    launcher.
 2. `.github/extensions/worktree-manager/extension.mjs` registers the
    `manage-worktrees` Dynamic Workflow. The workflow uses one bounded subagent,
-   journals a dry-run, pauses, and resumes only when the operator explicitly
-   requests apply.
+   journals the dry-run result returned by the extension tool, pauses, and
+   resumes only when the operator explicitly requests apply. The launcher
+   requires the reviewed plan's SHA-256 before any resumed mutation.
 
 Git remains the source of truth. No second worktree registry is stored in the
 repository.
@@ -60,7 +61,8 @@ resolved from the main repository root.
 ## Safety model
 
 - Every command emits a JSON plan with exact command argument arrays and
-  resolved paths before a mutation.
+  resolved paths before a mutation. A workflow apply passes the reviewed JSON
+  output hash; the launcher recomputes the complete plan and rejects any drift.
 - Dry-run is the default and creates no directory, branch, tag, or worktree
   registration.
 - Worktree destinations stay beneath the configured root and reject absolute
@@ -70,7 +72,9 @@ resolved from the main repository root.
   Unknown and ambiguous selectors fail closed.
 - Git and `gh` run without a shell, pager, or terminal prompt.
 - Creation never force-overwrites a branch or directory. Updating the base
-  explicitly fetches the remote-tracking ref; otherwise it uses the local base.
+  pins the exact local or advertised remote commit in the plan and in the
+  eventual worktree command. Updating the base fetches only that reviewed
+  commit into the remote-tracking ref.
 - Completion requires a clean, named branch; a matching pushed PR head; a
   merged PR; no failing or pending checks; and no changes-requested review.
 - Archive creates an annotated tag at the merged commit. Existing tags are
@@ -110,6 +114,8 @@ copilot workflow run manage-worktrees \
 An apply run pauses after its dry-run. Resume the paused run with the run ID
 after reviewing the exact command plan. The subagent may execute only the
 constructed launcher command and must return the command's JSON result.
+The workflow journals the extension handler's actual result rather than trusting
+subagent-generated JSON, and it passes the reviewed output's SHA-256 on resume.
 
 ## Tests and acceptance
 

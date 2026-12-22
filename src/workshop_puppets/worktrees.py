@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -91,6 +92,7 @@ class WorktreeManager:
         remote: str = "origin",
         update_base: bool = False,
         apply: bool = False,
+        expected_plan_sha256: str | None = None,
     ) -> dict[str, Any]:
         safe_name = self._validate_name(name)
         safe_branch = self._validate_ref(branch, kind="branch")
@@ -110,6 +112,7 @@ class WorktreeManager:
         if update_base:
             self._require_remote(safe_remote)
             start_point = f"refs/remotes/{safe_remote}/{safe_base}"
+            base_commit = self._remote_ref_commit(safe_remote, safe_base)
             fetch = self._command_plan(
                 self.git,
                 [
@@ -117,7 +120,7 @@ class WorktreeManager:
                     "--prune",
                     "--no-tags",
                     safe_remote,
-                    f"+refs/heads/{safe_base}:refs/remotes/{safe_remote}/{safe_base}",
+                    f"+{base_commit}:refs/remotes/{safe_remote}/{safe_base}",
                 ],
                 self.main_root,
                 mutates=True,
@@ -129,6 +132,7 @@ class WorktreeManager:
                     f"Base branch does not exist: {safe_base}",
                     code="worktree_base_missing",
                 )
+            base_commit = self._commit_hash(start_point)
             fetch = None
         commands = []
         if fetch is not None:
@@ -150,20 +154,23 @@ class WorktreeManager:
                 safe_branch,
                 "--",
                 str(destination),
-                start_point,
+                base_commit,
             ],
             self.main_root,
             mutates=True,
         )
         commands.append(add_command)
+        plan = self._planned("create", commands) | {
+            "destination": str(destination),
+            "branch": safe_branch,
+            "base": safe_base,
+            "base_commit": base_commit,
+            "start_point": start_point,
+            "update_base": update_base,
+        }
+        self._verify_expected_plan(plan, expected_plan_sha256)
         if not apply:
-            return self._planned("create", commands) | {
-                "destination": str(destination),
-                "branch": safe_branch,
-                "base": safe_base,
-                "start_point": start_point,
-                "update_base": update_base,
-            }
+            return plan
         if not self.worktrees_root.exists():
             self.worktrees_root.mkdir(parents=True, exist_ok=False)
         if update_base:
@@ -177,11 +184,17 @@ class WorktreeManager:
                     f"Fetched base ref is unavailable: {start_point}",
                     code="worktree_base_missing",
                 )
+            if self._commit_hash(start_point) != base_commit:
+                raise WorkshopError(
+                    "Fetched base ref changed from the reviewed remote commit.",
+                    code="worktree_plan_changed",
+                )
         self._run_checked(self.git, add_command["argv"][1:], self.main_root)
         return self._applied("create", commands) | {
             "destination": str(destination),
             "branch": safe_branch,
             "base": safe_base,
+            "base_commit": base_commit,
             "start_point": start_point,
             "update_base": update_base,
         }
@@ -192,6 +205,7 @@ class WorktreeManager:
         *,
         apply: bool = False,
         code_path: Path | None = None,
+        expected_plan_sha256: str | None = None,
     ) -> dict[str, Any]:
         record = self._select(selector)
         executable = self._resolve_executable(code_path, "code")
@@ -201,10 +215,12 @@ class WorktreeManager:
             record.path,
             mutates=True,
         )
+        plan = self._planned("open", [command]) | {
+            "worktree": self._record_reference(record)
+        }
+        self._verify_expected_plan(plan, expected_plan_sha256)
         if not apply:
-            return self._planned("open", [command]) | {
-                "worktree": self._record_reference(record)
-            }
+            return plan
         self._run_checked(executable, command["argv"][1:], record.path)
         return self._applied("open", [command]) | {
             "worktree": self._record_reference(record)
@@ -264,17 +280,20 @@ class WorktreeManager:
         remote: str = "origin",
         push_tag: bool = False,
         apply: bool = False,
+        expected_plan_sha256: str | None = None,
     ) -> dict[str, Any]:
         record = self._select(selector)
         tag = self._validate_ref(archive_tag, kind="tag")
         completion = self._inspect_completion(record, remote)
         if not completion["ready"]:
-            return completion | {
+            blocked = completion | {
                 "operation": "archive",
                 "status": "blocked",
                 "read_only": True,
                 "applied": False,
             }
+            self._verify_expected_plan(blocked, expected_plan_sha256)
+            return blocked
         tag_state = self._tag_state(tag, expected_commit=completion["merge_commit"])
         if tag_state["exists"] and not tag_state["matches"]:
             raise WorkshopError(
@@ -290,15 +309,17 @@ class WorktreeManager:
             tag_state,
             push_tag=push_tag,
         )
+        plan = self._planned("archive", commands) | {
+            "worktree": self._record_reference(record),
+            "archive_tag": tag,
+            "merge_commit": completion["merge_commit"],
+            "push_tag": push_tag,
+            "tag_state": tag_state,
+            "completion": completion,
+        }
+        self._verify_expected_plan(plan, expected_plan_sha256)
         if not apply:
-            return self._planned("archive", commands) | {
-                "worktree": self._record_reference(record),
-                "archive_tag": tag,
-                "merge_commit": completion["merge_commit"],
-                "push_tag": push_tag,
-                "tag_state": tag_state,
-                "completion": completion,
-            }
+            return plan
         for command in commands:
             if command["action"] != "command" or not command["mutates"]:
                 continue
@@ -327,6 +348,7 @@ class WorktreeManager:
         allow_unmerged: bool = False,
         allow_unarchived: bool = False,
         apply: bool = False,
+        expected_plan_sha256: str | None = None,
     ) -> dict[str, Any]:
         record = self._select(selector)
         self._require_removable_worktree(record)
@@ -356,12 +378,14 @@ class WorktreeManager:
                 allow_dirty=allow_dirty,
             )
             if not completion["ready"]:
-                return completion | {
+                blocked = completion | {
                     "operation": "remove",
                     "status": "blocked",
                     "read_only": True,
                     "applied": False,
                 }
+                self._verify_expected_plan(blocked, expected_plan_sha256)
+                return blocked
         expected_commit = completion["merge_commit"] if completion else record.head
         if allow_unarchived:
             if tag is not None:
@@ -413,19 +437,21 @@ class WorktreeManager:
                     mutates=True,
                 )
             )
+        plan = self._planned("remove", commands) | {
+            "worktree": self._record_reference(record),
+            "archive_tag": tag,
+            "delete_branch": delete_branch,
+            "overrides": {
+                "dirty": allow_dirty,
+                "unmerged": allow_unmerged,
+                "unarchived": allow_unarchived,
+            },
+            "tag_state": tag_state,
+            "completion": completion,
+        }
+        self._verify_expected_plan(plan, expected_plan_sha256)
         if not apply:
-            return self._planned("remove", commands) | {
-                "worktree": self._record_reference(record),
-                "archive_tag": tag,
-                "delete_branch": delete_branch,
-                "overrides": {
-                    "dirty": allow_dirty,
-                    "unmerged": allow_unmerged,
-                    "unarchived": allow_unarchived,
-                },
-                "tag_state": tag_state,
-                "completion": completion,
-            }
+            return plan
         self._run_checked(
             self.git,
             commands[0]["argv"][1:],
@@ -465,6 +491,7 @@ class WorktreeManager:
         *,
         remove_empty_orphans: bool = False,
         apply: bool = False,
+        expected_plan_sha256: str | None = None,
     ) -> dict[str, Any]:
         records = self._records()
         orphans = self._orphan_details(records)
@@ -479,25 +506,40 @@ class WorktreeManager:
                             "mutates": True,
                         }
                     )
-        prune_args = ["worktree", "prune", "--verbose", "--expire=now"]
-        if not apply:
-            prune_args.insert(2, "--dry-run")
-        command = self._command_plan(
+        plan_command = self._command_plan(
             self.git,
-            prune_args,
+            [
+                "worktree",
+                "prune",
+                "--dry-run",
+                "--verbose",
+                "--expire=now",
+            ],
             self.main_root,
-            mutates=apply,
+            mutates=False,
         )
+        result = self._run(self.git, plan_command["argv"][1:], self.main_root)
+        if result.returncode != 0:
+            raise self._command_error(result)
+        plan = self._planned("prune", [plan_command, *cleanup]) | {
+            "worktrees_before": len(records),
+            "orphans": orphans,
+            "prune_output": result.stdout.strip(),
+        }
+        self._verify_expected_plan(plan, expected_plan_sha256)
         if not apply:
-            result = self._run(self.git, command["argv"][1:], self.main_root)
-            if result.returncode != 0:
-                raise self._command_error(result)
-            return self._planned("prune", [command, *cleanup]) | {
-                "worktrees_before": len(records),
-                "orphans": orphans,
-                "prune_output": result.stdout.strip(),
-            }
-        self._run_checked(self.git, command["argv"][1:], self.main_root)
+            return plan
+        apply_command = self._command_plan(
+            self.git,
+            ["worktree", "prune", "--verbose", "--expire=now"],
+            self.main_root,
+            mutates=True,
+        )
+        self._run_checked(
+            self.git,
+            apply_command["argv"][1:],
+            self.main_root,
+        )
         removed = []
         for action in cleanup:
             path = Path(action["path"])
@@ -517,7 +559,7 @@ class WorktreeManager:
                 )
             path.rmdir()
             removed.append(str(path))
-        return self._applied("prune", [command, *cleanup]) | {
+        return self._applied("prune", [apply_command, *cleanup]) | {
             "worktrees_before": len(records),
             "orphans": orphans,
             "removed_empty_orphans": removed,
@@ -1158,6 +1200,39 @@ class WorktreeManager:
             == 0
         )
 
+    def _remote_ref_commit(self, remote: str, branch: str) -> str:
+        result = self._run_checked(
+            self.git,
+            ["ls-remote", "--exit-code", remote, f"refs/heads/{branch}"],
+            self.main_root,
+        )
+        lines = [line for line in result.stdout.splitlines() if line.strip()]
+        if len(lines) != 1:
+            raise WorkshopError(
+                f"Remote base branch is unavailable: {remote}/{branch}",
+                code="worktree_base_missing",
+            )
+        commit = lines[0].split(maxsplit=1)[0]
+        return self._validate_commit_hash(commit)
+
+    def _commit_hash(self, ref: str) -> str:
+        commit = self._run_checked(
+            self.git,
+            ["rev-parse", f"{ref}^{{commit}}"],
+            self.main_root,
+        ).stdout.strip()
+        return self._validate_commit_hash(commit)
+
+    @staticmethod
+    def _validate_commit_hash(commit: str) -> str:
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+            raise WorkshopError(
+                "Git returned an invalid commit object ID.",
+                code="invalid_git_output",
+                details={"commit": commit},
+            )
+        return commit
+
     def _commit_exists(self, cwd: Path, commit: str) -> bool:
         return (
             self._run(
@@ -1281,6 +1356,45 @@ class WorktreeManager:
             "applied": False,
             "commands": commands,
         }
+
+    @staticmethod
+    def _plan_sha256(plan: dict[str, Any]) -> str:
+        payload = (
+            json.dumps(
+                plan,
+                indent=2,
+                sort_keys=True,
+                allow_nan=False,
+            )
+            + "\n"
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def _verify_expected_plan(
+        cls,
+        plan: dict[str, Any],
+        expected_plan_sha256: str | None,
+    ) -> None:
+        if expected_plan_sha256 is None:
+            return
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", expected_plan_sha256):
+            raise WorkshopError(
+                "Expected plan SHA-256 must contain 64 hexadecimal characters.",
+                code="invalid_plan_sha256",
+            )
+        actual = cls._plan_sha256(plan)
+        expected = expected_plan_sha256.lower()
+        if actual != expected:
+            raise WorkshopError(
+                "The current worktree plan changed after review; review the "
+                "new plan before applying.",
+                code="worktree_plan_changed",
+                details={
+                    "expected_sha256": expected,
+                    "actual_sha256": actual,
+                },
+            )
 
     @staticmethod
     def _applied(

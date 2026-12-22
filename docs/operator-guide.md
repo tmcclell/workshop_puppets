@@ -92,6 +92,13 @@ copilot --experimental workflow run manage-worktrees --args '{"operation":"list"
 The workflow invokes one bounded subagent and the same isolated launcher. An
 operation with `"apply": true` still pauses after its journaled plan; resume
 that paused run only after reviewing the commands and resolved paths. The
+workflow journals the extension handler's actual launcher result, not the
+subagent's echoed text. It hashes that exact JSON plan and sends the digest on
+resume; the launcher recomputes the complete plan and rejects a changed target,
+remote commit, orphan list, PR state, check result, or command.
+
+Creation plans pin the exact local or advertised remote base commit. A base that
+advances during approval is a new plan and requires another review. The
 extension uses `uv` or a Python 3.12 executable on `PATH`. On a restricted
 operator system, `WORKSHOP_PUPPETS_PYTHON` may name the exact executable.
 

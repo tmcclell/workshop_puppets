@@ -212,6 +212,10 @@ def _add_worktree_apply_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="Execute the displayed command plan; dry-run is the default.",
     )
+    parser.add_argument(
+        "--expected-plan-sha256",
+        help="Require the current dry-run output to match this reviewed plan.",
+    )
 
 
 def _add_project_arguments(parser: argparse.ArgumentParser) -> None:
@@ -257,9 +261,14 @@ def _run_command(root: Path, arguments: argparse.Namespace) -> dict[str, Any]:
                 remote=arguments.remote,
                 update_base=arguments.update_base,
                 apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
             )
         if arguments.worktree_command == "open":
-            return manager.open(arguments.worktree, apply=arguments.apply)
+            return manager.open(
+                arguments.worktree,
+                apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
+            )
         if arguments.worktree_command == "complete":
             return manager.complete(
                 arguments.worktree,
@@ -273,6 +282,7 @@ def _run_command(root: Path, arguments: argparse.Namespace) -> dict[str, Any]:
                 remote=arguments.remote,
                 push_tag=arguments.push_tag,
                 apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
             )
         if arguments.worktree_command == "remove":
             return manager.remove(
@@ -284,11 +294,13 @@ def _run_command(root: Path, arguments: argparse.Namespace) -> dict[str, Any]:
                 allow_unmerged=arguments.allow_unmerged,
                 allow_unarchived=arguments.allow_unarchived,
                 apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
             )
         if arguments.worktree_command == "prune":
             return manager.prune(
                 remove_empty_orphans=arguments.remove_empty_orphans,
                 apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
             )
         raise WorkshopError(
             f"Unsupported worktree command: {arguments.worktree_command}",

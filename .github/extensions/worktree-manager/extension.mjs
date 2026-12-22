@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { access, realpath } from "node:fs/promises";
 import { dirname, join, parse } from "node:path";
 import { promisify } from "node:util";
@@ -18,6 +19,7 @@ const operations = new Set([
     "prune",
 ]);
 const commandAuthorizations = new Map();
+const commandResults = new Map();
 
 function failure(message) {
     return {
@@ -97,10 +99,7 @@ function validateToolArguments(args) {
     return null;
 }
 
-async function runWorktreeCommand(args) {
-    const invalid = validateToolArguments(args);
-    if (invalid) return failure(invalid);
-    commandAuthorizations.delete(args.token);
+async function executeWorktreeCommand(args) {
     const root = await findRepositoryRoot();
     if (!root) {
         return failure("the active session is not inside the workshop repository");
@@ -143,6 +142,20 @@ async function runWorktreeCommand(args) {
     return failure("Python 3.12 or uv is unavailable");
 }
 
+async function runWorktreeCommand(args) {
+    const invalid = validateToolArguments(args);
+    if (invalid) return failure(invalid);
+    commandAuthorizations.delete(args.token);
+    let result;
+    try {
+        result = await executeWorktreeCommand(args);
+    } catch (error) {
+        result = failure(error?.message || "worktree launcher failed");
+    }
+    commandResults.set(args.token, result);
+    return result;
+}
+
 function text(value, field) {
     if (typeof value !== "string" || value.length === 0 || value.includes("\0")) {
         throw new Error(`${field} must be a non-empty string`);
@@ -167,7 +180,7 @@ function optionalFlag(args, field, cliArguments, option) {
     if (boolean(args[field], field)) cliArguments.push(option);
 }
 
-function buildCliArguments(args, apply) {
+function buildCliArguments(args, apply, expectedPlanSha256) {
     if (!args || typeof args !== "object" || Array.isArray(args)) {
         throw new Error("workflow arguments must be an object");
     }
@@ -218,7 +231,19 @@ function buildCliArguments(args, apply) {
         );
     }
     optionalText(args, "worktreesRoot", cliArguments, "--worktrees-root");
-    if (apply) cliArguments.push("--apply");
+    if (apply) {
+        if (
+            typeof expectedPlanSha256 !== "string" ||
+            !/^[0-9a-f]{64}$/.test(expectedPlanSha256)
+        ) {
+            throw new Error("apply requires the reviewed plan SHA-256");
+        }
+        cliArguments.push(
+            "--apply",
+            "--expected-plan-sha256",
+            expectedPlanSha256,
+        );
+    }
     return cliArguments;
 }
 
@@ -238,6 +263,11 @@ function parseRunnerResult(value, phase) {
     return parsed;
 }
 
+function planOutputSha256(output) {
+    const normalized = output.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+    return createHash("sha256").update(normalized, "utf8").digest("hex");
+}
+
 function agentPrompt(token, argumentsValue) {
     return [
         "You are the bounded worktree launcher for this workflow.",
@@ -252,21 +282,23 @@ function agentPrompt(token, argumentsValue) {
 
 async function runAuthorizedAgent(ctx, phase, argumentsValue) {
     const token = `${ctx.runId}:${phase}`;
-    return ctx.step(`authorized-worktree-agent-v1:${phase}`, async () => {
+    return ctx.step(`authorized-worktree-agent-v2:${phase}`, async () => {
         commandAuthorizations.set(token, JSON.stringify(argumentsValue));
         try {
-            const output = await ctx.agent(agentPrompt(token, argumentsValue), {
+            await ctx.agent(agentPrompt(token, argumentsValue), {
                 label: `worktrees:${ctx.args.operation}:${phase}`,
                 schema: runnerOutputSchema,
             });
-            if (commandAuthorizations.has(token)) {
+            const result = commandResults.get(token);
+            if (commandAuthorizations.has(token) || !result) {
                 throw new Error(
                     `${phase} subagent did not invoke the authorized launcher tool`,
                 );
             }
-            return output;
+            return { json: result.textResultForLlm };
         } finally {
             commandAuthorizations.delete(token);
+            commandResults.delete(token);
         }
     });
 }
@@ -358,7 +390,12 @@ const manageWorktrees = defineWorkflow({
         ctx.phase("Apply approval");
         await ctx.pause(`apply:${ctx.args.operation}`);
         ctx.phase("Apply");
-        const applyArguments = buildCliArguments(ctx.args, true);
+        const planSha256 = planOutputSha256(planOutput.json);
+        const applyArguments = buildCliArguments(
+            ctx.args,
+            true,
+            planSha256,
+        );
         const applyOutput = await runAuthorizedAgent(
             ctx,
             "apply",
