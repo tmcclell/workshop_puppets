@@ -25,8 +25,10 @@ and an unchanged-input rerun before the other 27 beats begin.
 
 - [Project plan](docs/project-plan.md): scope, milestones, architecture, and
   acceptance criteria.
+- [Worktree management plan](plans/worktree-management.md): safe local
+  worktree lifecycle and the experimental Copilot workflow contract.
 - [Operator guide](docs/operator-guide.md): offline validation, approval,
-  failure, resume, evidence, and cost commands.
+  failure, resume, worktree, evidence, and cost commands.
 - [Architecture](docs/architecture.md): trust boundaries, stages, checkpoints,
   and production handoff limits.
 - [Decisions](docs/decisions.md): account boundaries, risk tiers, review,
@@ -57,6 +59,20 @@ The plan command is read-only:
 ```text
 uv run --no-sync python -I -S tools/workshop_puppets.py plan
 ```
+
+The local worktree command is also plan-first. A mutation runs only when the
+operator repeats the reviewed command with `--apply`:
+
+```text
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree list
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree create issue-42 --branch feature/issue-42
+```
+
+With experimental extensions enabled, `.github/extensions/worktree-manager/`
+registers the `manage-worktrees` Dynamic Workflow. It runs the same launcher,
+pauses after a dry-run, and requires a resumable apply step. See the
+[operator guide](docs/operator-guide.md) for completion, archive, removal, and
+recovery commands.
 
 `run` and `resume` require the fixed owner profile configuration outside the
 checkout, a valid short-lived owner-signed T1 approval, its dynamic revocation

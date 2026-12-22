@@ -23,6 +23,7 @@ from workshop_puppets.repository import (
 from workshop_puppets.research import inspect_topic_map
 from workshop_puppets.runner import Runner
 from workshop_puppets.validation import validate_document, validate_json_file
+from workshop_puppets.worktrees import WorktreeManager
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -121,7 +122,100 @@ def _parser() -> argparse.ArgumentParser:
     cost.add_argument("--finished-minutes", type=float, default=0)
     cost.add_argument("--remaining-minutes", type=float, required=True)
 
+    worktree = commands.add_parser(
+        "worktree",
+        help="Plan and safely manage local Git worktrees.",
+    )
+    worktree_commands = worktree.add_subparsers(
+        dest="worktree_command",
+        required=True,
+    )
+
+    worktree_list = worktree_commands.add_parser(
+        "list",
+        help="List registered worktrees and orphan candidates.",
+    )
+    _add_worktree_root_argument(worktree_list)
+
+    worktree_create = worktree_commands.add_parser(
+        "create",
+        help="Create a new registered worktree from an existing branch.",
+    )
+    worktree_create.add_argument("name")
+    worktree_create.add_argument("--branch", required=True)
+    worktree_create.add_argument("--base", default="main")
+    worktree_create.add_argument("--remote", default="origin")
+    worktree_create.add_argument("--update-base", action="store_true")
+    _add_worktree_apply_arguments(worktree_create)
+
+    worktree_open = worktree_commands.add_parser(
+        "open",
+        help="Open a registered worktree in VS Code.",
+    )
+    worktree_open.add_argument("worktree")
+    _add_worktree_apply_arguments(worktree_open)
+
+    worktree_complete = worktree_commands.add_parser(
+        "complete",
+        help="Verify a clean, pushed, merged, and successful PR state.",
+    )
+    worktree_complete.add_argument("worktree")
+    worktree_complete.add_argument("--archive-tag")
+    worktree_complete.add_argument("--remote", default="origin")
+    _add_worktree_root_argument(worktree_complete)
+
+    worktree_archive = worktree_commands.add_parser(
+        "archive",
+        help="Create an annotated tag at a verified merged commit.",
+    )
+    worktree_archive.add_argument("worktree")
+    worktree_archive.add_argument("--archive-tag", required=True)
+    worktree_archive.add_argument("--remote", default="origin")
+    worktree_archive.add_argument("--push-tag", action="store_true")
+    _add_worktree_apply_arguments(worktree_archive)
+
+    worktree_remove = worktree_commands.add_parser(
+        "remove",
+        help="Remove a verified clean, merged, archived worktree.",
+    )
+    worktree_remove.add_argument("worktree")
+    worktree_remove.add_argument("--archive-tag")
+    worktree_remove.add_argument("--remote", default="origin")
+    worktree_remove.add_argument("--delete-branch", action="store_true")
+    worktree_remove.add_argument("--allow-dirty", action="store_true")
+    worktree_remove.add_argument("--allow-unmerged", action="store_true")
+    worktree_remove.add_argument("--allow-unarchived", action="store_true")
+    _add_worktree_apply_arguments(worktree_remove)
+
+    worktree_prune = worktree_commands.add_parser(
+        "prune",
+        help="Prune stale Git metadata and optionally remove empty orphans.",
+    )
+    worktree_prune.add_argument("--remove-empty-orphans", action="store_true")
+    _add_worktree_apply_arguments(worktree_prune)
+
     return parser
+
+
+def _add_worktree_root_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--worktrees-root",
+        type=Path,
+        help="Configured root for linked worktrees; relative to the main repository.",
+    )
+
+
+def _add_worktree_apply_arguments(parser: argparse.ArgumentParser) -> None:
+    _add_worktree_root_argument(parser)
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Execute the displayed command plan; dry-run is the default.",
+    )
+    parser.add_argument(
+        "--expected-plan-sha256",
+        help="Require the current dry-run output to match this reviewed plan.",
+    )
 
 
 def _add_project_arguments(parser: argparse.ArgumentParser) -> None:
@@ -155,6 +249,63 @@ def _print(value: dict[str, Any]) -> None:
 
 
 def _run_command(root: Path, arguments: argparse.Namespace) -> dict[str, Any]:
+    if arguments.command == "worktree":
+        manager = WorktreeManager(root, worktrees_root=arguments.worktrees_root)
+        if arguments.worktree_command == "list":
+            return manager.list()
+        if arguments.worktree_command == "create":
+            return manager.create(
+                arguments.name,
+                branch=arguments.branch,
+                base=arguments.base,
+                remote=arguments.remote,
+                update_base=arguments.update_base,
+                apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
+            )
+        if arguments.worktree_command == "open":
+            return manager.open(
+                arguments.worktree,
+                apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
+            )
+        if arguments.worktree_command == "complete":
+            return manager.complete(
+                arguments.worktree,
+                archive_tag=arguments.archive_tag,
+                remote=arguments.remote,
+            )
+        if arguments.worktree_command == "archive":
+            return manager.archive(
+                arguments.worktree,
+                arguments.archive_tag,
+                remote=arguments.remote,
+                push_tag=arguments.push_tag,
+                apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
+            )
+        if arguments.worktree_command == "remove":
+            return manager.remove(
+                arguments.worktree,
+                archive_tag=arguments.archive_tag,
+                remote=arguments.remote,
+                delete_branch=arguments.delete_branch,
+                allow_dirty=arguments.allow_dirty,
+                allow_unmerged=arguments.allow_unmerged,
+                allow_unarchived=arguments.allow_unarchived,
+                apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
+            )
+        if arguments.worktree_command == "prune":
+            return manager.prune(
+                remove_empty_orphans=arguments.remove_empty_orphans,
+                apply=arguments.apply,
+                expected_plan_sha256=arguments.expected_plan_sha256,
+            )
+        raise WorkshopError(
+            f"Unsupported worktree command: {arguments.worktree_command}",
+            code="invalid_command",
+        )
     if arguments.command == "validate":
         if arguments.project:
             project_path = _path(root, arguments.project)
@@ -394,6 +545,6 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write("\n")
         return 2
     _print(result)
-    if result.get("status") == "failed":
+    if result.get("status") in {"blocked", "failed"}:
         return 1
     return 0

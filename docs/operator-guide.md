@@ -20,6 +20,88 @@ a fresh per-process bytecode directory. It derives the repository root from
 the executed checkout, so `--root` is not accepted. Do not replace it with
 `python -m` for approval-bearing commands.
 
+## Local worktree lifecycle
+
+The worktree helper uses Git's registered worktree list as its registry. The
+default linked-worktree root is the sibling directory named
+`<main-repository-name>.worktrees`; `--worktrees-root` can set a different
+operator-controlled root. Relative overrides resolve from the main repository,
+and repository roots, filesystem roots, symlink paths, and paths outside that
+root are rejected.
+
+Inspection and planning are read-only:
+
+```text
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree list
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree create issue-42 --branch feature/issue-42
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree complete issue-42 --archive-tag archive/issue-42
+```
+
+Review the JSON `commands` array, then repeat a mutation with `--apply`.
+Creation refuses an existing destination or branch. It uses the local `main`
+branch unless `--update-base` explicitly fetches `origin/main` into its
+remote-tracking ref:
+
+```text
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree create issue-42 --branch feature/issue-42 --update-base --apply
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree open issue-42 --apply
+```
+
+`complete` is always read-only. It uses `gh` to require a matching pushed PR
+head, a merged PR, no pending/failing checks, and no changes-requested review.
+After completion, archive the verified merged commit:
+
+```text
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree archive issue-42 --archive-tag archive/issue-42
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree archive issue-42 --archive-tag archive/issue-42 --apply
+```
+
+Archive creates an annotated tag and never replaces an existing tag. Add
+`--push-tag` only when the reviewed command should publish that tag. Removal
+preserves the branch by default and requires the verified archive tag:
+
+```text
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree remove issue-42 --archive-tag archive/issue-42
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree remove issue-42 --archive-tag archive/issue-42 --apply
+```
+
+The command refuses the main/current worktree and dirty, locked, stale,
+unmerged, or unarchived state. Dirty, unmerged, and unarchived conditions have
+separate `--allow-dirty`, `--allow-unmerged`, and `--allow-unarchived`
+overrides; do not combine them without owner review. `--delete-branch` uses
+`git branch -d` only after successful worktree removal and never force-deletes.
+
+If a removed worktree leaves an orphan directory, close the process using it
+and inspect it manually. Prune first; then optionally remove only empty direct
+children of the configured worktree root:
+
+```text
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree prune
+uv run --no-sync python -I -S tools/workshop_puppets.py worktree prune --remove-empty-orphans --apply
+```
+
+Non-empty directories, files, and symlinks are never recursively deleted.
+
+With experimental extensions enabled and the project extension trusted, Copilot
+registers `manage-worktrees`:
+
+```text
+copilot --experimental workflow run manage-worktrees --args '{"operation":"list"}'
+```
+
+The workflow invokes one bounded subagent and the same isolated launcher. An
+operation with `"apply": true` still pauses after its journaled plan; resume
+that paused run only after reviewing the commands and resolved paths. The
+workflow journals the extension handler's actual launcher result, not the
+subagent's echoed text. It hashes that exact JSON plan and sends the digest on
+resume; the launcher recomputes the complete plan and rejects a changed target,
+remote commit, orphan list, PR state, check result, or command.
+
+Creation plans pin the exact local or advertised remote base commit. A base that
+advances during approval is a new plan and requires another review. The
+extension uses `uv` or a Python 3.12 executable on `PATH`. On a restricted
+operator system, `WORKSHOP_PUPPETS_PYTHON` may name the exact executable.
+
 Create the fixed owner-controlled configuration outside the checkout. Windows
 uses `%USERPROFILE%\AppData\Roaming\workshop-puppets\operator.json`; other
 systems use `$HOME/.config/workshop-puppets/operator.json`.
