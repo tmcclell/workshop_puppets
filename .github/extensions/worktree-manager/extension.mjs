@@ -365,7 +365,11 @@ const manageWorktrees = defineWorkflow({
             applyArguments,
         );
         const result = parseRunnerResult(applyOutput, "apply");
-        return { status: result.status ?? "completed", plan, result };
+        return {
+            status: result.error ? "failed" : (result.status ?? "completed"),
+            plan,
+            result,
+        };
     },
 });
 

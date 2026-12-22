@@ -194,6 +194,146 @@ class WorktreeManagerTests(unittest.TestCase):
         self.assertFalse(empty.exists())
         self.assertTrue((nonempty / "keep.txt").is_file())
 
+    def test_prune_excludes_directory_junctions(self) -> None:
+        self.worktrees_root.mkdir()
+        target = self.base / "outside"
+        target.mkdir()
+        junction = self.worktrees_root / "junction"
+        if os.name == "nt":
+            subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(junction), str(target)],
+                check=True,
+                capture_output=True,
+            )
+            junction_check = Path.is_junction
+        else:
+            junction.mkdir()
+
+            def junction_check(path):
+                return path == junction
+
+        with patch.object(Path, "is_junction", junction_check):
+            plan = self.manager.prune(remove_empty_orphans=True)
+            orphan = next(item for item in plan["orphans"] if item["name"] == "junction")
+            self.assertFalse(orphan["safe_empty"])
+            self.assertEqual(orphan["path"], str(junction))
+            self.assertIn("junction", orphan["reason"])
+            result = self.manager.prune(remove_empty_orphans=True, apply=True)
+
+        self.assertEqual(result["removed_empty_orphans"], [])
+        self.assertTrue(junction.is_dir())
+        self.assertTrue(target.is_dir())
+
+    def test_prune_rechecks_junction_before_cleanup(self) -> None:
+        self.worktrees_root.mkdir()
+        junction = self.worktrees_root / "junction"
+        junction.mkdir()
+        with (
+            patch.object(
+                self.manager,
+                "_orphan_details",
+                return_value=[{"path": str(junction), "safe_empty": True}],
+            ),
+            patch.object(Path, "is_junction", lambda path: path == junction),
+        ):
+            with self.assertRaises(WorkshopError) as error:
+                self.manager.prune(remove_empty_orphans=True, apply=True)
+        self.assertEqual(error.exception.code, "unsafe_path")
+        self.assertTrue(junction.is_dir())
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required")
+    def test_extension_reports_apply_errors_as_failed(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        script = r"""
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+
+globalThis.testSdk = {
+    defineWorkflow: (workflow) => workflow,
+    joinSession: async ({ workflows, tools }) => {
+        for (const [applyResult, expected] of [
+            [{ error: { code: "failure" } }, "failed"],
+            [{ status: "applied", error: { code: "failure" } }, "failed"],
+            [{ status: "applied" }, "applied"],
+            [{}, "completed"],
+        ]) {
+            globalThis.applyResult = applyResult;
+            const ctx = {
+                args: { operation: "prune", apply: true },
+                runId: "test",
+                phase: () => {},
+                pause: async () => {},
+                step: async (_name, run) => run(),
+                agent: async (prompt) => {
+                    const args = JSON.parse(prompt.split("\n").find(
+                        (line) => line.startsWith('{"token":'),
+                    ));
+                    const result = await tools.definitions[0].handler(args);
+                    return { json: result.textResultForLlm };
+                },
+            };
+            const result = await workflows[0].run(ctx);
+            assert.equal(result.status, expected);
+        }
+    },
+};
+let source = await readFile(
+    ".github/extensions/worktree-manager/extension.mjs", "utf8",
+);
+source = source.replace(
+    /import \{\s*defineWorkflow,\s*joinSession,\s*\} from "@microsoft\/copilot-sdk\/extension";/,
+    "const { defineWorkflow, joinSession } = globalThis.testSdk;",
+);
+source = source.replace(
+    "const execFileAsync = promisify(execFile);",
+    `const execFileAsync = async (_file, args) => ({
+        stdout: JSON.stringify(args.includes("--apply")
+            ? globalThis.applyResult : { status: "planned" }),
+    });`,
+);
+await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+"""
+        subprocess.run(
+            [shutil.which("node"), "--input-type=module", "-e", script],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_remove_rejects_parent_of_registered_worktree(self) -> None:
+        parent = self._create_feature("parent")
+        nested = parent / "nested"
+        self._git(
+            "worktree",
+            "add",
+            "-b",
+            "feature/nested",
+            str(nested),
+            "main",
+            cwd=self.repository,
+        )
+        self._git("worktree", "lock", str(nested), cwd=self.repository)
+        current_manager = WorktreeManager(
+            nested,
+            worktrees_root=self.worktrees_root,
+            git_path=self.git_path,
+        )
+        for manager in (self.manager, current_manager):
+            for apply in (False, True):
+                with self.subTest(current=manager is current_manager, apply=apply):
+                    with self.assertRaises(WorkshopError) as error:
+                        manager.remove(
+                            "parent",
+                            allow_dirty=True,
+                            allow_unmerged=True,
+                            allow_unarchived=True,
+                            apply=apply,
+                        )
+                    self.assertEqual(error.exception.code, "unsafe_worktree_target")
+                    self.assertTrue((nested / ".git").is_file())
+                    self.assertEqual(len(manager._records()), 3)
+
     def test_complete_archive_and_remove_preserve_history_by_default(self) -> None:
         worktree = self._create_feature("complete-flow")
         (worktree / "feature.txt").write_text("feature\n", encoding="utf-8")

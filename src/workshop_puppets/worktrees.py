@@ -502,11 +502,12 @@ class WorktreeManager:
         for action in cleanup:
             path = Path(action["path"])
             self._assert_safe_path(path)
-            if path.is_symlink():
+            if path.is_symlink() or path.is_junction():
                 raise WorkshopError(
-                    f"Refusing to remove a symlinked orphan: {path}",
+                    f"Refusing to remove a linked orphan: {path}",
                     code="unsafe_path",
                 )
+            self._assert_beneath_root(path)
             if not path.exists():
                 continue
             if any(path.iterdir()):
@@ -856,6 +857,15 @@ class WorktreeManager:
                 code="stale_worktree_registration",
             )
         self._assert_beneath_root(record.path)
+        if any(
+            not self._same_path(other.path, record.path)
+            and self._is_beneath(other.path, record.path)
+            for other in self._records()
+        ):
+            raise WorkshopError(
+                "A worktree containing another registered worktree cannot be removed.",
+                code="unsafe_worktree_target",
+            )
 
     def _record_details(self, record: WorktreeRecord) -> dict[str, Any]:
         details = self._record_reference(record)
@@ -1003,19 +1013,22 @@ class WorktreeManager:
         }
         orphans = []
         for child in sorted(self.worktrees_root.iterdir(), key=lambda item: item.name):
-            display_path = child if child.is_symlink() else child.resolve(strict=False)
+            symlink = child.is_symlink()
+            junction = child.is_junction()
+            display_path = child if symlink or junction else child.resolve(strict=False)
             key = (
                 self._path_key(child)
-                if child.is_symlink()
+                if symlink or junction
                 else self._path_key(child.resolve(strict=False))
             )
             if key in registered:
                 continue
-            symlink = child.is_symlink()
             safe_empty = False
             reason = "registered-root child is not a Git worktree"
             if symlink:
                 reason = "symlink child is never eligible for cleanup"
+            elif junction:
+                reason = "junction child is never eligible for cleanup"
             elif child.is_dir():
                 safe_empty = not any(child.iterdir())
                 if not safe_empty:
