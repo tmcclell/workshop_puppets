@@ -1,8 +1,8 @@
 # Project plan
 
-Recorded: 2026-12-21. This is the public-safe project plan, not an implementation
-or acceptance record. The current repository contains planning documentation;
-the capabilities below are planned unless explicitly evidenced otherwise.
+Recorded: 2026-12-21. This is the public-safe project plan, not an acceptance
+record. The repository now contains the Phase 0 documents and an offline PTP-01
+fixture implementation. Capabilities are planned unless explicitly evidenced.
 
 ## Goal and scope
 
@@ -87,7 +87,9 @@ synced folders. Provider selection and storage verification remain owner tasks.
 
 ## Proposed repository layout
 
-These are boundaries to implement as needed, not directories that already exist.
+These are repository boundaries. Only paths that are present in the current
+checkout are implemented; the table is not evidence that a production tool is
+ready.
 
 | Path | Intended content |
 |---|---|
@@ -128,11 +130,13 @@ rendering, TTS, recording, and export local or manual. Never expose the local
 production workstation to untrusted PR jobs. Separate verification from
 protected release actions.
 
-The proposed stack is Python 3.12 managed with uv and a committed lockfile,
-pytest, jsonschema, and ruff. Run offline CI checks on standard Ubuntu and Windows
-runners. Pin the validated Blender 5.3, ComfyUI/custom nodes, and Kokoro versions.
-Tool installation, compatibility, and resource preflight remain implementation
-tasks, not assumptions of readiness.
+The initial runner uses Python 3.12 managed with uv and a committed lockfile,
+the standard-library offline test suite, a JSON Schema fallback validator, and
+OpenSSH signature verification. Offline CI checks run on standard Ubuntu and
+Windows runners. pytest, a full jsonschema distribution, and ruff remain proposed
+review tooling awaiting owner confirmation. Pin the validated Blender 5.3,
+ComfyUI/custom nodes, and Kokoro versions before production. Tool installation,
+compatibility, and resource preflight remain readiness gates.
 
 ### Import reusable assets and lessons
 
@@ -382,9 +386,11 @@ are the critical path. Recommendations still awaiting confirmation are listed in
 
 ## Open risks
 
-No runner, schemas, tests, review automation, or production pipeline exists yet.
-Old scripts/demo claims and media are not accepted for recording or publication.
-Rig quality, rights, tool compatibility, demo entitlements, and public-safety
+The repository has schemas, a fixture runner, tests, handoffs, a topic map, a
+GH-600 objective map, and offline CI configuration. No production clip or review
+automation acceptance exists. Old scripts/demo claims and media are not accepted
+for recording or publication. Rig quality, rights, tool compatibility, demo
+entitlements, unchanged-asset reuse at production scale, and public-safety
 clearance remain gates. The demo lab is not verified. Product claims and the
 GH-600 guide may change; pin sources and define refresh triggers. The second
 workshop is deliberately deferred, and reuse remains unproven.

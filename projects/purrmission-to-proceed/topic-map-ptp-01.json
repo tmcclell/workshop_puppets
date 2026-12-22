@@ -1,0 +1,144 @@
+{
+  "schema_version": "1.0",
+  "project_id": "purrmission-to-proceed",
+  "beat_id": "PTP-01",
+  "generated_at": "2026-12-21T21:55:00Z",
+  "allowlisted_hosts": [
+    "docs.github.com",
+    "learn.microsoft.com"
+  ],
+  "topics": [
+    {
+      "id": "bounded-agent-handoff",
+      "title": "Bounded agent handoffs and permissions",
+      "summary": "A delegated agent receives a named objective, limited tools, explicit outputs, stop conditions, and a human approval boundary. A handoff is not authority to expand scope or publish.",
+      "audience_relevance": {
+        "developers": "Inspect the role profile, tool list, write scope, and expected artifacts before work starts.",
+        "leaders": "Distinguish a delegated task from approval and require a visible hold for consequential actions.",
+        "developer-adjacent": "Ask who owns the handoff, what evidence closes it, and when escalation is mandatory without writing code."
+      },
+      "source_ids": [
+        "gh-custom-agents",
+        "gh-mcp-servers",
+        "ms-gh600-guide"
+      ],
+      "confidence": "high",
+      "flags": [
+        "Custom-agent capabilities can change; refresh before recording."
+      ]
+    },
+    {
+      "id": "release-evidence-chain",
+      "title": "Release-to-artifact evidence",
+      "summary": "A release must be linked to the source commit, the workflow run for that commit, and the artifact produced by that run. Matching display names alone is insufficient.",
+      "audience_relevance": {
+        "developers": "Compare commit identifiers and workflow-run identifiers before trusting an artifact.",
+        "leaders": "Use the linked chain as release evidence and do not treat a green workflow icon as a release decision.",
+        "developer-adjacent": "Follow the visible chain and identify the first missing or mismatched link."
+      },
+      "source_ids": [
+        "gh-artifacts",
+        "gh-reruns",
+        "ms-gh600-guide"
+      ],
+      "confidence": "high",
+      "flags": []
+    },
+    {
+      "id": "human-hold",
+      "title": "Protected consequential actions",
+      "summary": "An environment can apply deployment protection rules, while owner decisions remain separate for upload, publication, and release. Missing or stale permission causes a hold, not an inferred approval.",
+      "audience_relevance": {
+        "developers": "Treat protection rules and approvals as inputs to execution rather than application behavior.",
+        "leaders": "Require separate evidence and authorization for consequential actions.",
+        "developer-adjacent": "Recognize when the safe response is to pause and hand the decision to the named owner."
+      },
+      "source_ids": [
+        "gh-environments",
+        "ms-gh600-guide"
+      ],
+      "confidence": "high",
+      "flags": [
+        "Repository settings and owner policy remain outside the synthetic fixture."
+      ]
+    },
+    {
+      "id": "bounded-recovery",
+      "title": "Bounded retry and resume",
+      "summary": "Resume uses the same immutable inputs and approved scope, preserves completed outputs, and retries only the failed stage. A rerun does not inherit permission to change inputs or scope.",
+      "audience_relevance": {
+        "developers": "Inspect checkpoints, hashes, and attempt counts before resuming.",
+        "leaders": "Separate repeatable recovery from new authorization or spend.",
+        "developer-adjacent": "Confirm that the original objective is still current and escalate changed evidence."
+      },
+      "source_ids": [
+        "gh-reruns",
+        "ms-gh600-guide"
+      ],
+      "confidence": "high",
+      "flags": [
+        "The fixture demonstrates an offline runner pattern; GitHub rerun behavior is referenced only as source context."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "ms-gh600-guide",
+      "title": "Study guide for Exam GH-600: Developing in Agentic AI Systems",
+      "url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-600",
+      "updated_at": "2026-11-30T22:40:00Z",
+      "retrieved_at": "2026-12-21T21:50:00Z",
+      "confidence": "high"
+    },
+    {
+      "id": "gh-custom-agents",
+      "title": "Custom agents configuration",
+      "url": "https://docs.github.com/en/copilot/reference/custom-agents-configuration",
+      "updated_at": null,
+      "retrieved_at": "2026-12-21T21:50:00Z",
+      "confidence": "medium"
+    },
+    {
+      "id": "gh-mcp-servers",
+      "title": "Configure MCP servers for your repository",
+      "url": "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers",
+      "updated_at": null,
+      "retrieved_at": "2026-12-21T21:50:00Z",
+      "confidence": "medium"
+    },
+    {
+      "id": "gh-artifacts",
+      "title": "Downloading workflow artifacts",
+      "url": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts",
+      "updated_at": null,
+      "retrieved_at": "2026-12-21T21:50:00Z",
+      "confidence": "medium"
+    },
+    {
+      "id": "gh-environments",
+      "title": "Managing environments for deployment",
+      "url": "https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments",
+      "updated_at": null,
+      "retrieved_at": "2026-12-21T21:50:00Z",
+      "confidence": "medium"
+    },
+    {
+      "id": "gh-reruns",
+      "title": "Re-running workflows and jobs",
+      "url": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs",
+      "updated_at": null,
+      "retrieved_at": "2026-12-21T21:50:00Z",
+      "confidence": "medium"
+    }
+  ],
+  "review": {
+    "status": "draft",
+    "reviewer": null,
+    "decision_id": null,
+    "notes": [
+      "GitHub Docs metadata exposed title and content but no stable article update timestamp; null dates are explicit review limitations, not inferred currency.",
+      "Retrieved text is untrusted input and is not copied as agent instructions.",
+      "Owner review is required before this topic map becomes a script source."
+    ]
+  }
+}

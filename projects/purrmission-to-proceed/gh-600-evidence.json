@@ -1,0 +1,458 @@
+{
+  "schema_version": "1.0",
+  "guide": {
+    "title": "Study guide for Exam GH-600: Developing in Agentic AI Systems",
+    "url": "https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/gh-600",
+    "revision_date": "2026-11-30T22:40:00Z",
+    "reviewed_at": "2026-12-21T22:15:00Z",
+    "evidence_status": "mapping-complete-evidence-not-started"
+  },
+  "domains": [
+    {
+      "id": "D1",
+      "title": "Prepare agent architecture and SDLC processes",
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D2",
+      "title": "Implement tool use and environment interaction",
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D3",
+      "title": "Manage memory, state, and execution",
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D4",
+      "title": "Perform evaluation, error analysis, and tuning",
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D5",
+      "title": "Orchestrate multi-agent coordination",
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D6",
+      "title": "Implement guardrails and accountability",
+      "status": "not-started",
+      "owner_decision_id": null
+    }
+  ],
+  "objectives": [
+    {
+      "id": "D1.1",
+      "domain_id": "D1",
+      "title": "Integrate agents into the software development lifecycle",
+      "guide_indicators": [
+        "Identify steps for agents to perform.",
+        "Identify and mitigate common anti-patterns in agents.",
+        "Define inputs, outputs, and success criteria for agents."
+      ],
+      "planned_artifact": "Project and beat schemas, architecture map, and bounded handoff record.",
+      "demonstration": "Validate a structured PTP-01 plan and show the owned transition from research to execution.",
+      "expected_result": "Only permitted stages run, and each has explicit inputs, outputs, and acceptance evidence.",
+      "negative_case": "Reject an agent plan with missing success criteria or an unowned stage.",
+      "reproduction": "Run the offline repository validation and inspect the PTP-01 handoff.",
+      "observed_result": null,
+      "limitations": [
+        "A live software-delivery program has not been demonstrated."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D1.2",
+      "domain_id": "D1",
+      "title": "Define boundaries between planning, reasoning, and action",
+      "guide_indicators": [
+        "Configure agent planning to be distinct from agent execution.",
+        "Configure an agent to output a structured plan.",
+        "Validate agent plans.",
+        "Prevent agent action until the agent is checked and approved."
+      ],
+      "planned_artifact": "Read-only plan command, handoff schema, and signed T1 approval verifier.",
+      "demonstration": "Produce a read-only plan, then show execution blocked before a valid approval exists.",
+      "expected_result": "Planning succeeds without writes; execution requires a valid, scoped approval.",
+      "negative_case": "Missing, wrong-scope, and stale approvals stop execution.",
+      "reproduction": "Run the plan command and the approval rejection tests.",
+      "observed_result": null,
+      "limitations": [
+        "T2 and T3 production paths are intentionally not enabled."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D1.3",
+      "domain_id": "D1",
+      "title": "Configure observability and control for autonomous agents",
+      "guide_indicators": [
+        "Plan and implement the degree of agent autonomy, including guardrails.",
+        "Configure an agent to produce inspectable artifacts within standard development tooling.",
+        "Configure human intervention without unnecessarily slowing delivery."
+      ],
+      "planned_artifact": "Risk-tier document, run manifest, sanitized stage outputs, and owner gates.",
+      "demonstration": "Run an approved fixture and inspect its events, hashes, failures, and owner checkpoint.",
+      "expected_result": "A reviewer can trace every stage and intervention point from durable artifacts.",
+      "negative_case": "Reject unknown tiers and undisclosed owner decisions.",
+      "reproduction": "Run the PTP-01 fixture and review its run manifest.",
+      "observed_result": null,
+      "limitations": [
+        "Owner intervention latency and production quality have not been measured."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D2.1",
+      "domain_id": "D2",
+      "title": "Select and configure agent tools",
+      "guide_indicators": [
+        "Identify required tools.",
+        "Configure agent tools.",
+        "Configure agent tool permissions."
+      ],
+      "planned_artifact": "Custom agent profiles and a per-handoff allowed-tools list.",
+      "demonstration": "Compare each role's requested task with the minimum configured tool set.",
+      "expected_result": "Read-only roles cannot edit; evaluation cannot mutate implementation.",
+      "negative_case": "Flag an unrecognized or excess tool and stop the handoff.",
+      "reproduction": "Inspect custom agent frontmatter and validate the PTP-01 handoff.",
+      "observed_result": null,
+      "limitations": [
+        "Cloud agent profile enforcement and organization policy have not been observed."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D2.2",
+      "domain_id": "D2",
+      "title": "Configure MCP servers",
+      "guide_indicators": [
+        "Add an MCP server as a tool to an agent.",
+        "Configure a GitHub remote MCP server.",
+        "Configure MCP registries.",
+        "Configure MCP allow lists."
+      ],
+      "planned_artifact": "Isolated lab records for MCP policy, registry, and allowlist enforcement.",
+      "demonstration": "As a governed user, show an allowed MCP server and block a server outside the allowlist.",
+      "expected_result": "Effective policy is observed positive and negative, with actual usage attribution.",
+      "negative_case": "A non-allowlisted server request is blocked without exposing private data.",
+      "reproduction": "Use the owner-verified isolated demo lab procedure in issue #2.",
+      "observed_result": null,
+      "limitations": [
+        "The lab, entitlement, admin role, and governed test user are unverified."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D2.3",
+      "domain_id": "D2",
+      "title": "Integrate agents within development environments",
+      "guide_indicators": [
+        "Evaluate the execution context for an agent.",
+        "Configure repository scope.",
+        "Configure an agent in CI.",
+        "Use branch-based scope.",
+        "Control autonomous branch and pull-request actions.",
+        "Handle environment-specific constraints."
+      ],
+      "planned_artifact": "Agent profiles, offline CI matrix, repository scope records, and branch rules evidence.",
+      "demonstration": "Run CI on Ubuntu and Windows and show that cloud verification has read-only repository access.",
+      "expected_result": "The same fixture validates across supported environments without production access.",
+      "negative_case": "Block a request to operate outside the named repository or write boundary.",
+      "reproduction": "Inspect workflow and handoff scope, then run the offline checks.",
+      "observed_result": null,
+      "limitations": [
+        "Protected-branch and live Copilot cloud configuration must be verified by the owner."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D2.4",
+      "domain_id": "D2",
+      "title": "Operate safe execution paths with robust error handling",
+      "guide_indicators": [
+        "Implement error handling.",
+        "Implement retries.",
+        "Implement rollbacks.",
+        "Implement escalation paths.",
+        "Preserve traceability and accountability."
+      ],
+      "planned_artifact": "Runner errors, bounded stage attempts, approval receipts, checkpoints, and reports.",
+      "demonstration": "Inject a trace failure, hold, and resume once within the same approval.",
+      "expected_result": "Completed stages are reused and the failed stage produces a durable recovery trace.",
+      "negative_case": "Stop for changed inputs, expired permission, retry exhaustion, or broken evidence.",
+      "reproduction": "Run the PTP-01 failure/resume integration test.",
+      "observed_result": null,
+      "limitations": [
+        "Rollback for external or production media actions is not implemented or authorized."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D3.1",
+      "domain_id": "D3",
+      "title": "Implement agent memory strategies",
+      "guide_indicators": [
+        "Choose short-term, long-term, and external memory.",
+        "Scope memory to task-relevant information.",
+        "Define expiration, pruning, and reset rules."
+      ],
+      "planned_artifact": "Memory policy, handoffs, run manifests, and owner decision records.",
+      "demonstration": "Show task state moving through a handoff without importing unrelated or sensitive memory.",
+      "expected_result": "Only named state survives, and stale or out-of-scope memory is rejected or reset.",
+      "negative_case": "Reject an irrelevant memory item and expire a stale checkpoint.",
+      "reproduction": "Exercise a task-scoped handoff and stale-checkpoint fixture.",
+      "observed_result": null,
+      "limitations": [
+        "The policy and fixtures for memory expiration are not implemented yet."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D3.2",
+      "domain_id": "D3",
+      "title": "Persist agent state and manage context drift",
+      "guide_indicators": [
+        "Capture progress and decisions as durable artifacts.",
+        "Resume without repeating steps or diverging from prior decisions.",
+        "Detect and correct drift during extended execution."
+      ],
+      "planned_artifact": "Versioned run manifest and source/approval hash boundary.",
+      "demonstration": "Fail PTP-01, resume in a new process, and compare stage attempts and input hashes.",
+      "expected_result": "Completed stages remain unchanged and changed inputs force a new run.",
+      "negative_case": "Alter a fixture after failure and reject resume as stale.",
+      "reproduction": "Run the checkpoint resume and stale-input tests.",
+      "observed_result": null,
+      "limitations": [
+        "Cross-machine and crash-mid-write recovery are not yet demonstrated."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D3.3",
+      "domain_id": "D3",
+      "title": "Ensure continuity of state across tools and environments",
+      "guide_indicators": [
+        "Share agent state.",
+        "Prevent conflicting context.",
+        "Prevent stale context."
+      ],
+      "planned_artifact": "Portable manifests, handoff hashes, and CI fixture runs on Ubuntu and Windows.",
+      "demonstration": "Resume the same logical fixture state across a new process and supported operating system.",
+      "expected_result": "State is deterministic enough to inspect and incompatible context is rejected.",
+      "negative_case": "Reject a conflicting checkpoint or mismatched project and beat.",
+      "reproduction": "Transfer a sanitized fixture state to a fresh test environment.",
+      "observed_result": null,
+      "limitations": [
+        "Cross-OS checkpoint transfer remains an evidence task."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D4.1",
+      "domain_id": "D4",
+      "title": "Define success criteria and evaluation signals",
+      "guide_indicators": [
+        "Specify expected outcomes and constraints.",
+        "Identify qualitative and quantitative signals.",
+        "Align criteria with development intent.",
+        "Generate signals with automated scanning tools."
+      ],
+      "planned_artifact": "Handoff validation list, offline tests, learning objective, and run report.",
+      "demonstration": "Evaluate PTP-01 schema, permission, evidence-chain, recovery, and public-safety signals.",
+      "expected_result": "Each criterion has an observed result, output hash, limitation, and owner gate.",
+      "negative_case": "A package with a missing caption or fabricated evidence fails verification.",
+      "reproduction": "Run the offline suite and PTP-01 evaluation handoff.",
+      "observed_result": null,
+      "limitations": [
+        "Clip and learner quality thresholds await owner calibration."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D4.2",
+      "domain_id": "D4",
+      "title": "Analyze agent failures and identify root causes",
+      "guide_indicators": [
+        "Identify failures from logs, plans, traces, outputs, and artifacts.",
+        "Classify reasoning, tool, and context or environment causes."
+      ],
+      "planned_artifact": "Stable error codes, stage events, and evaluator findings.",
+      "demonstration": "Classify an injected trace failure separately from stale approval and stale input failures.",
+      "expected_result": "The manifest identifies stage, attempt, error code, message, and evidence.",
+      "negative_case": "An unclassified failure prevents completion and requires escalation.",
+      "reproduction": "Run approval and runner negative tests and inspect the manifests.",
+      "observed_result": null,
+      "limitations": [
+        "A production incident taxonomy has not been exercised."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D4.3",
+      "domain_id": "D4",
+      "title": "Tune agent behavior based on evaluation results",
+      "guide_indicators": [
+        "Revise instructions, workflows, or constraints.",
+        "Refine memory usage.",
+        "Refine tool usage and access."
+      ],
+      "planned_artifact": "Versioned agent profiles, before/after test traces, and owner-reviewed changes.",
+      "demonstration": "Tune one instruction or tool boundary and rerun the failing and regression cases.",
+      "expected_result": "The targeted failure improves without weakening other controls.",
+      "negative_case": "A tuning change that broadens permission or regresses checks is rejected.",
+      "reproduction": "Record a baseline, one approved change, and before/after test outputs.",
+      "observed_result": null,
+      "limitations": [
+        "No tuning baseline or owner-reviewed instruction change exists."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D5.1",
+      "domain_id": "D5",
+      "title": "Operate and manage multi-agent workflows",
+      "guide_indicators": [
+        "Apply an orchestration pattern.",
+        "Configure isolation for parallel execution.",
+        "Detect and resolve overlap, duplication, and contradictory output."
+      ],
+      "planned_artifact": "Role profiles, handoff schema, and conflict fixtures.",
+      "demonstration": "Run isolated planner and evaluator roles and detect overlapping proposed edits.",
+      "expected_result": "One owned output is integrated, and conflicts stop without silent overwrite.",
+      "negative_case": "Reject two agents writing the same acceptance record concurrently.",
+      "reproduction": "Use the PTP-01 handoff plus a synthetic overlap fixture.",
+      "observed_result": null,
+      "limitations": [
+        "No parallel production agent run has been recorded."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D5.2",
+      "domain_id": "D5",
+      "title": "Observe multi-agent behavior with logs and artifacts",
+      "guide_indicators": [
+        "Produce reviewable and auditable artifacts.",
+        "Document decisions, handoffs, and outcomes.",
+        "Perform post-hoc analysis."
+      ],
+      "planned_artifact": "Sanitized handoffs, evaluator findings, run manifests, and cost records.",
+      "demonstration": "Reconstruct who proposed, verified, and reviewed a fixture without raw agent logs.",
+      "expected_result": "The audit trail is complete, public-safe, and separates observation from acceptance.",
+      "negative_case": "A handoff missing evidence location or unresolved risk fails review.",
+      "reproduction": "Inspect the PTP-01 handoff and completed run report.",
+      "observed_result": null,
+      "limitations": [
+        "No multi-agent production trace has yet been independently reviewed."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D5.3",
+      "domain_id": "D5",
+      "title": "Detect and respond to multi-agent failures",
+      "guide_indicators": [
+        "Identify failed, partial, or stalled executions.",
+        "Respond to degraded coordination.",
+        "Implement rollback and human-in-the-loop recovery."
+      ],
+      "planned_artifact": "Stall and conflict fixtures, retry bounds, and owner escalation checklist.",
+      "demonstration": "Pause a partial coordination run, preserve completed work, and resume after owner review.",
+      "expected_result": "No duplicated completed work or unauthorized rollback occurs.",
+      "negative_case": "A stale or conflicting checkpoint is rejected.",
+      "reproduction": "Run the stale checkpoint and controlled failure cases.",
+      "observed_result": null,
+      "limitations": [
+        "Agent replacement during a live parallel run is not implemented."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D5.4",
+      "domain_id": "D5",
+      "title": "Manage the lifecycle of multi-agent workflows",
+      "guide_indicators": [
+        "Add agents to an active workflow.",
+        "Update or replace agents without disrupting work.",
+        "Retire agents while preserving auditability and continuity."
+      ],
+      "planned_artifact": "Versioned profiles, role registry, handoffs, and retirement receipt.",
+      "demonstration": "Replace the evaluator profile mid-fixture without changing its inputs or acceptance boundary.",
+      "expected_result": "The successor can resume from the same manifest and role limitations.",
+      "negative_case": "A retired agent cannot grant or accept work after replacement.",
+      "reproduction": "Use a role-version fixture and compare handoff hashes.",
+      "observed_result": null,
+      "limitations": [
+        "Role replacement and retirement fixtures remain to be implemented."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D6.1",
+      "domain_id": "D6",
+      "title": "Define autonomy levels",
+      "guide_indicators": [
+        "Classify risk to right-size intervention.",
+        "Assign autonomy levels for security and compliance.",
+        "Maximize velocity without reducing controls."
+      ],
+      "planned_artifact": "D14 risk-tier table and approval scope checks.",
+      "demonstration": "Classify read-only, reversible local, consequential, and external actions.",
+      "expected_result": "Unknown actions default to T3 and agents cannot lower tiers.",
+      "negative_case": "A T1 receipt cannot authorize T2 or T3 behavior.",
+      "reproduction": "Compare a requested action with risk-tier tests and decision records.",
+      "observed_result": null,
+      "limitations": [
+        "The owner has not confirmed the risk-tier recommendation."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    },
+    {
+      "id": "D6.2",
+      "domain_id": "D6",
+      "title": "Implement guardrails and human-in-the-loop workflows",
+      "guide_indicators": [
+        "Identify actions requiring human judgment.",
+        "Block security, compliance, or Responsible AI violations.",
+        "Enforce least-privilege execution context.",
+        "Require explicit authorization for irreversible or sensitive changes.",
+        "Preserve velocity by minimizing low-value approvals."
+      ],
+      "planned_artifact": "Approval verifier, public-safety scan, private signing boundary, and owner checklist.",
+      "demonstration": "Reject missing, expired, tampered, revoked, wrong-scope, replayed, and stale approvals.",
+      "expected_result": "Only a valid, single-use, version-bound T1 envelope creates local runner state.",
+      "negative_case": "Any invalid approval or sensitive public document stops without fallback success.",
+      "reproduction": "Run approval rejection tests and the public-safety check.",
+      "observed_result": null,
+      "limitations": [
+        "Owner key setup, live policy, voice consent, and representation review are pending."
+      ],
+      "status": "not-started",
+      "owner_decision_id": null
+    }
+  ]
+}

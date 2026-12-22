@@ -48,6 +48,10 @@ full-workshop forecast =
 Keep labor, local resource estimates, included AI usage, and cash charges
 separately visible. Record assumptions and avoid double-counting setup.
 
+An estimated record may inform a scenario comparison, but it does not enter the
+measured recurring production rate or change its forecast status from pending.
+The summarizer reports estimated cash separately from measured cash.
+
 ## Forecasting the remaining beats
 
 Prepare low, expected, and high forecasts for the remaining 27 beats and the
@@ -69,6 +73,8 @@ spending limits before each production batch.
 | Item | Status |
 |---|---|
 | Initial paid-media limit | $0; no increase authorized by this document |
+| Offline PTP-01 fixture | Implemented; elapsed test usage only, not a production or accepted-clip baseline |
+| Offline unchanged-output reuse run | Implemented; copied fixture evidence is marked `reused`, not counted as a cheap production rate |
 | PTP-01 actual usage and charges | Pending measurement |
 | Recurring production cost per finished minute | Pending accepted clip and stage log |
 | Remaining/full-workshop low, expected, high forecast | Pending pilot baseline |

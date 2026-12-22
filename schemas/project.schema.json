@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tmcclell/workshop_puppets/schemas/project.schema.json",
+  "title": "Workshop project",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "title",
+    "goal",
+    "audiences",
+    "repository",
+    "planned_beat_count",
+    "planned_duration_seconds",
+    "active_beat_ids",
+    "beat_files",
+    "delivery_profiles",
+    "provenance",
+    "owner_acceptance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audiences": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "developers",
+          "leaders",
+          "developer-adjacent"
+        ]
+      }
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "name"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]+$"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+$"
+        }
+      }
+    },
+    "planned_beat_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "planned_duration_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "active_beat_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9][A-Z0-9-]{1,31}$"
+      }
+    },
+    "beat_files": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*\\.\\.)[^\\r\\n]+\\.json$"
+      }
+    },
+    "delivery_profiles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "character-led",
+          "human-led"
+        ]
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "brief_owner",
+        "license_policy",
+        "media_policy"
+      ],
+      "properties": {
+        "brief_owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "media_policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "owner_acceptance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "approver",
+        "decision_id"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not-requested",
+            "pending",
+            "accepted",
+            "revision-required"
+          ]
+        },
+        "approver": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decision_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
