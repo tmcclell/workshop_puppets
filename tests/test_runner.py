@@ -130,10 +130,10 @@ class RunnerTests(unittest.TestCase):
 
     def test_failed_initial_audit_commit_remains_resumable(self) -> None:
         real_open = os.open
-        checkpoint_journal = self.audit / "checkpoint-journal.jsonl"
+        checkpoint_journal = (self.audit / "checkpoint-journal.jsonl").resolve()
 
         def fail_checkpoint_open(path, flags, mode=0o777, *, dir_fd=None):
-            if Path(path) == checkpoint_journal:
+            if Path(path).resolve() == checkpoint_journal:
                 raise OSError("simulated checkpoint journal failure")
             return real_open(path, flags, mode, dir_fd=dir_fd)
 
@@ -176,12 +176,12 @@ class RunnerTests(unittest.TestCase):
 
     def test_failed_checkpoint_update_restores_the_last_audited_state(self) -> None:
         real_open = os.open
-        checkpoint_journal = self.audit / "checkpoint-journal.jsonl"
+        checkpoint_journal = (self.audit / "checkpoint-journal.jsonl").resolve()
         checkpoint_opens = 0
 
         def fail_second_checkpoint_open(path, flags, mode=0o777, *, dir_fd=None):
             nonlocal checkpoint_opens
-            if Path(path) == checkpoint_journal:
+            if Path(path).resolve() == checkpoint_journal:
                 checkpoint_opens += 1
                 if checkpoint_opens == 2:
                     raise OSError("simulated checkpoint journal failure")

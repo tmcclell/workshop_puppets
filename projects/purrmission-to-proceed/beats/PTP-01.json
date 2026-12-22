@@ -112,13 +112,13 @@
       "id": "topic-map",
       "kind": "topic-map",
       "path": "projects/purrmission-to-proceed/topic-map-ptp-01.json",
-      "sha256": "fd06b8b90236908937510bace1b4c70fea7d8383fba82f3e64219b2e35d27a3a"
+      "sha256": "9618871b32ec54c6fe829d0d3b37c81264021994cc56a6c2292f53b722f0534d"
     },
     {
       "id": "release-fixture",
       "kind": "fixture",
       "path": "fixtures/ptp-01/release-trace.json",
-      "sha256": "c0418ed130cf8b3c8e5ac36de40a16d5b3d9a2eb78051eeaa31230236b378222"
+      "sha256": "d5fc48d1bb27425a6271203f358bdfb53141c084de0e54a90501e9ddaa03fb83"
     }
   ],
   "stages": [
