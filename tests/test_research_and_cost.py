@@ -92,6 +92,46 @@ class CostTests(unittest.TestCase):
         self.assertEqual(summary["unknown_cash_records"], 1)
         self.assertEqual(summary["forecast_status"], "pending-measured-production")
 
+    def test_unknown_setup_cost_does_not_hide_measured_recurring_rate(self) -> None:
+        recurring = {
+            "schema_version": "1.0",
+            "record_id": "recurring-1",
+            "run_id": "run-1",
+            "project_id": "purrmission-to-proceed",
+            "beat_id": "PTP-01",
+            "stage": "render",
+            "category": "recurring-production",
+            "outcome": "completed",
+            "attempt": 1,
+            "measured_at": "2026-01-01T00:00:00Z",
+            "elapsed_seconds": 10,
+            "cash_cost": 10,
+            "cash_currency": "USD",
+            "estimated": False,
+            "usage": {},
+            "evidence": "receipt",
+        }
+        setup = {
+            **recurring,
+            "record_id": "setup-1",
+            "category": "setup",
+            "cash_cost": None,
+            "cash_currency": None,
+        }
+
+        summary = summarize_usage(
+            [recurring, setup],
+            finished_minutes=1,
+            remaining_minutes=59,
+        )
+
+        self.assertEqual(summary["recurring_cash_per_finished_minute"], 10)
+        self.assertEqual(summary["unknown_cash_records"], 1)
+        self.assertEqual(
+            summary["forecast_status"],
+            "calculated-from-measured-production",
+        )
+
     def test_estimated_cost_does_not_create_measured_forecast(self) -> None:
         record = {
             "schema_version": "1.0",

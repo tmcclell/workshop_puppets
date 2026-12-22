@@ -781,7 +781,7 @@ class Runner:
         try:
             mode = "a+b" if create else "r+b"
             try:
-                stream = lease_path.open(mode)
+                stream = lease_path.open(mode, buffering=0)
             except FileNotFoundError as exc:
                 raise WorkshopError(
                     f"Run state is missing its resume lease: {run_dir.name}.",
@@ -799,7 +799,7 @@ class Runner:
                 stream.write(b"\0")
                 stream.flush()
                 os.fsync(stream.fileno())
-                stream.seek(0)
+            stream.seek(0)
             os_locked = False
             try:
                 if os.name == "nt":

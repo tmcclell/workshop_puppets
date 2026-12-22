@@ -42,6 +42,78 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(len(evidence), 1)
         self.assertEqual(len(evidence[0]["objectives"]), 19)
 
+    def test_accepted_domain_requires_mapped_accepted_objectives(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = copy_repository_fixture(Path(directory) / "repository")
+            evidence_path = (
+                root
+                / "projects"
+                / "purrmission-to-proceed"
+                / "gh-600-evidence.json"
+            )
+            evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+            domain = next(item for item in evidence["domains"] if item["id"] == "D1")
+            domain["status"] = "accepted"
+            domain["owner_decision_id"] = "owner-decision-test"
+            evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+
+            with self.assertRaises(WorkshopError) as error:
+                validate_evidence_maps(root)
+
+            self.assertEqual(error.exception.code, "semantic_validation_failed")
+
+    def test_accepted_domain_requires_at_least_one_mapped_objective(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = copy_repository_fixture(Path(directory) / "repository")
+            evidence_path = (
+                root
+                / "projects"
+                / "purrmission-to-proceed"
+                / "gh-600-evidence.json"
+            )
+            evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+            domain = next(item for item in evidence["domains"] if item["id"] == "D1")
+            domain["status"] = "accepted"
+            domain["owner_decision_id"] = "owner-decision-test"
+            evidence["objectives"] = [
+                item for item in evidence["objectives"] if item["domain_id"] != "D1"
+            ]
+            evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+
+            with self.assertRaises(WorkshopError) as error:
+                validate_evidence_maps(root)
+
+            self.assertEqual(error.exception.code, "semantic_validation_failed")
+
+    def test_provenance_input_is_schema_validated(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = copy_repository_fixture(Path(directory) / "repository")
+            project_path = (
+                root / "projects" / "purrmission-to-proceed" / "project.json"
+            )
+            beat_path = (
+                root / "projects" / "purrmission-to-proceed" / "beats" / "PTP-01.json"
+            )
+            provenance_path = root / "fixtures" / "ptp-01" / "provenance.json"
+            provenance_path.write_text("{}", encoding="utf-8")
+            beat = json.loads(beat_path.read_text(encoding="utf-8"))
+            from workshop_puppets.jsonio import sha256_file
+
+            beat["inputs"].append(
+                {
+                    "id": "test-provenance",
+                    "kind": "provenance",
+                    "path": provenance_path.relative_to(root).as_posix(),
+                    "sha256": sha256_file(provenance_path),
+                }
+            )
+            beat_path.write_text(json.dumps(beat), encoding="utf-8")
+
+            with self.assertRaises(WorkshopError) as error:
+                load_project_beat(root, project_path)
+
+            self.assertEqual(error.exception.code, "schema_validation_failed")
+
     def test_plan_is_read_only_and_bounded(self) -> None:
         before = set(Path(ROOT / "generated").glob("**/*"))
         plan = Runner(ROOT).plan(PROJECT_PATH)
@@ -512,6 +584,33 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn("shadow executed", result.stderr)
             self.assertIn('"mode": "read-only-plan"', result.stdout)
+
+    def test_operator_launcher_refuses_unbound_subpackages(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = copy_repository_fixture(Path(directory) / "repository")
+            nested_package = root / "src" / "workshop_puppets" / "cli"
+            nested_package.mkdir()
+            (nested_package / "__init__.py").write_text(
+                'raise RuntimeError("unbound subpackage executed")\n',
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-S",
+                    str(root / "tools" / "workshop_puppets.py"),
+                    "plan",
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("unbound subpackage executed", result.stderr)
 
 
 if __name__ == "__main__":

@@ -35,6 +35,10 @@ class SourceOnlyFinder:
             return None
         relative = fullname.split(".")[1:]
         base = self.package_root.joinpath(*relative)
+        if len(relative) > 1 or (relative and (base / "__init__.py").is_file()):
+            raise ModuleNotFoundError(
+                f"Refusing to load an unbound subpackage for {fullname!r}."
+            )
         source = (
             self.package_root / "__init__.py" if not relative else base / "__init__.py"
         )

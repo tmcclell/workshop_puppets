@@ -208,6 +208,15 @@ def _validate_beat_semantics(loaded: ProjectBeat) -> None:
                 path,
                 "trace-fixture.schema.json",
             )
+        if any(
+            item["kind"] == "provenance" and item["path"] == relative
+            for item in beat["inputs"]
+        ):
+            validate_json_file(
+                loaded.root,
+                path,
+                "provenance-record.schema.json",
+            )
     source_ids: set[str] = set()
     for source_path, topic_map in topic_maps:
         if topic_map["project_id"] != project["id"]:
@@ -432,10 +441,24 @@ def validate_evidence_maps(root: Path) -> list[dict[str, Any]]:
                     code="missing_acceptance_decision",
                 )
         for domain in record["domains"]:
-            if domain["status"] == "accepted" and domain["owner_decision_id"] is None:
-                raise WorkshopError(
-                    f"Accepted domain {domain['id']} lacks owner evidence.",
-                    code="missing_acceptance_decision",
-                )
+            if domain["status"] == "accepted":
+                if domain["owner_decision_id"] is None:
+                    raise WorkshopError(
+                        f"Accepted domain {domain['id']} lacks owner evidence.",
+                        code="missing_acceptance_decision",
+                    )
+                mapped_objectives = [
+                    objective
+                    for objective in record["objectives"]
+                    if objective["domain_id"] == domain["id"]
+                ]
+                if not mapped_objectives or any(
+                    objective["status"] != "accepted"
+                    for objective in mapped_objectives
+                ):
+                    raise WorkshopError(
+                        f"Accepted domain {domain['id']} requires mapped accepted objectives.",
+                        code="semantic_validation_failed",
+                    )
         records.append(record)
     return records

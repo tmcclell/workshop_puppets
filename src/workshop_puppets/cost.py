@@ -40,6 +40,7 @@ def summarize_usage(
     elapsed_by_category: defaultdict[str, float] = defaultdict(float)
     cash_by_category: defaultdict[str, float] = defaultdict(float)
     unknown_cash = 0
+    unknown_recurring_cash = 0
     estimated_record_count = 0
     recurring_measured_count = 0
     estimated_cash_by_category: defaultdict[str, float] = defaultdict(float)
@@ -73,6 +74,8 @@ def summarize_usage(
             continue
         if record["cash_cost"] is None:
             unknown_cash += 1
+            if record["category"] == "recurring-production":
+                unknown_recurring_cash += 1
         else:
             cash_by_category[record["category"]] += record["cash_cost"]
             currencies.add(record["cash_currency"])
@@ -87,7 +90,11 @@ def summarize_usage(
     recurring_cash = cash_by_category["recurring-production"]
     cost_per_minute = (
         recurring_cash / finished_minutes
-        if (finished_minutes > 0 and recurring_measured_count > 0 and unknown_cash == 0)
+        if (
+            finished_minutes > 0
+            and recurring_measured_count > 0
+            and unknown_recurring_cash == 0
+        )
         else None
     )
     forecast: dict[str, float | None]

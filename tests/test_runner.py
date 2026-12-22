@@ -1123,6 +1123,37 @@ class RunnerTests(unittest.TestCase):
 
         self.assertEqual(completed["status"], "completed")
 
+    def test_reopened_windows_lease_locks_from_first_byte(self) -> None:
+        run_dir = self.state / "existing-run"
+        run_dir.mkdir(parents=True)
+        lease_path = run_dir / ".resume.lock"
+        lease_path.write_bytes(b"\0existing-lease\n")
+
+        class WindowsOS:
+            name = "nt"
+
+            def __getattr__(self, name):
+                return getattr(os, name)
+
+        lock_positions = []
+
+        class WindowsLocking:
+            LK_NBLCK = 1
+            LK_UNLCK = 2
+
+            @staticmethod
+            def locking(fd, _mode, _count):
+                lock_positions.append(os.lseek(fd, 0, os.SEEK_CUR))
+
+        with (
+            mock.patch("workshop_puppets.runner.os", WindowsOS()),
+            mock.patch.dict("sys.modules", {"msvcrt": WindowsLocking}),
+        ):
+            with Runner._run_lease(run_dir, create=False):
+                pass
+
+        self.assertEqual(lock_positions, [0, 0])
+
     def test_report_finalization_failure_is_a_bounded_attempt(self) -> None:
         original_report = self.runner.handlers["report"]
 
