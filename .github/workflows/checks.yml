@@ -29,10 +29,10 @@ jobs:
         with:
           version: "0.14.0"
           enable-cache: false
-      - name: Verify lockfile
-        run: uv lock --check --offline
       - name: Install Python 3.12
         run: uv python install 3.12
+      - name: Verify lockfile
+        run: uv lock --check --offline
       - name: Create offline environment
         run: uv sync --frozen --no-install-project --offline
       - name: Compile Python sources

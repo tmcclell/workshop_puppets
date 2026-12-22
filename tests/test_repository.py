@@ -54,6 +54,47 @@ class RepositoryTests(unittest.TestCase):
         )
         self.assertEqual(before, after)
 
+    @unittest.skipUnless(os.name == "nt", "Windows path-alias regression")
+    def test_project_path_accepts_windows_short_name_alias(self) -> None:
+        import ctypes
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = copy_repository_fixture(Path(directory) / "repository")
+            buffer = ctypes.create_unicode_buffer(32768)
+            length = ctypes.windll.kernel32.GetShortPathNameW(
+                str(root.resolve()),
+                buffer,
+                len(buffer),
+            )
+            if length == 0:
+                self.skipTest("Windows did not provide a short path for the fixture.")
+            short_root = Path(buffer.value)
+            project_path = (
+                short_root / "projects" / "purrmission-to-proceed" / "project.json"
+            )
+
+            loaded = load_project_beat(root.resolve(), project_path)
+
+            self.assertEqual(loaded.beat["id"], "PTP-01")
+
+    def test_project_path_rejects_symlink_traversal(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            root = copy_repository_fixture(base / "repository")
+            alias = base / "repository-alias"
+            try:
+                alias.symlink_to(root, target_is_directory=True)
+            except OSError as exc:
+                self.skipTest(f"Directory symlinks are unavailable: {exc}")
+            project_path = (
+                alias / "projects" / "purrmission-to-proceed" / "project.json"
+            )
+
+            with self.assertRaises(WorkshopError) as error:
+                load_project_beat(root, project_path)
+
+            self.assertEqual(error.exception.code, "unsafe_path")
+
     def test_public_safety_flags_credentials_and_local_paths(self) -> None:
         findings = inspect_public_document(
             {

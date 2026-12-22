@@ -5,6 +5,7 @@ from typing import Any
 from workshop_puppets.errors import WorkshopError
 from workshop_puppets.jsonio import (
     read_json,
+    resolve_repository_entry,
     resolve_repository_path,
     sha256_file,
 )
@@ -261,17 +262,9 @@ def load_project_beat(
     beat_id: str | None = None,
 ) -> ProjectBeat:
     resolved_root = root.resolve()
-    try:
-        relative_project = project_path.absolute().relative_to(resolved_root)
-    except ValueError as exc:
-        raise WorkshopError(
-            "Project path must be inside the repository.",
-            code="unsafe_path",
-            details={"path": str(project_path)},
-        ) from exc
-    resolved_project = resolve_repository_path(
+    resolved_project = resolve_repository_entry(
         resolved_root,
-        relative_project.as_posix(),
+        project_path,
         purpose="project record",
     )
     project = validate_json_file(

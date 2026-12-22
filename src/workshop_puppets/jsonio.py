@@ -174,3 +174,45 @@ def resolve_repository_path(
             details={"path": relative_path, "purpose": purpose},
         ) from exc
     return resolved
+
+
+def resolve_repository_entry(
+    root: Path,
+    path: Path,
+    *,
+    purpose: str,
+) -> Path:
+    resolved_root = root.resolve()
+    absolute_path = path if path.is_absolute() else path.absolute()
+    resolved_path = absolute_path.resolve()
+    try:
+        relative_path = resolved_path.relative_to(resolved_root)
+    except ValueError as exc:
+        raise WorkshopError(
+            f"{purpose} must be inside the repository: {path}",
+            code="unsafe_path",
+            details={"path": str(path), "purpose": purpose},
+        ) from exc
+    current = absolute_path
+    while True:
+        if current.is_symlink():
+            raise WorkshopError(
+                f"{purpose} may not traverse a symbolic link: {path}",
+                code="unsafe_path",
+                details={"path": str(path), "purpose": purpose},
+            )
+        if current.resolve() == resolved_root:
+            break
+        parent = current.parent
+        if parent == current:
+            raise WorkshopError(
+                f"{purpose} must be inside the repository: {path}",
+                code="unsafe_path",
+                details={"path": str(path), "purpose": purpose},
+            )
+        current = parent
+    return resolve_repository_path(
+        resolved_root,
+        relative_path.as_posix(),
+        purpose=purpose,
+    )
